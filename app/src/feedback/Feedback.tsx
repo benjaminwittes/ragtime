@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { MessageSquareIcon } from 'lucide-react'
 
@@ -9,17 +9,23 @@ import { Button } from '@/components/ui/button'
 import { toLogical } from '@/lib/routing'
 
 import { POINT_URL, POINT_WIRE } from './config.ts'
+import { contextFor, contextLines, latestContext, subscribeContext } from './context.ts'
 import {
   POINT,
+  addressHasSearch,
+  assessNote,
   cssPath,
+  environmentLines,
   feedbackRequested,
   noteFor,
   outcomeSaid,
   pageAddress,
   quoteOf,
   sendNote,
+  shortSaid,
+  siteBuild,
   surfaceFor,
-  type PointOutcome,
+  type PointResult,
 } from './point.ts'
 
 type Mode = 'shut' | 'open' | 'picking'
@@ -44,12 +50,20 @@ type Mode = 'shut' | 'open' | 'picking'
  *
  * The picker listens in the capture phase and swallows the click it takes, so pointing at
  * a citation does not also open it.
+ *
+ * A note has to be one somebody can act on (`assessNote`): what went wrong, what was
+ * expected, and something to replay. The replay is attached by the page where it can be
+ * — the reader's latest search or question here and what it showed (`context.ts`), the
+ * search in the address, or the element pointed at — and asked for where it cannot.
  */
 export function Feedback() {
   const [mode, setMode] = useState<Mode>(() =>
     feedbackRequested(window.location.search) ? 'open' : 'shut',
   )
   const [note, setNote] = useState('')
+  const [expected, setExpected] = useState('')
+  const [example, setExample] = useState('')
+  const latest = useSyncExternalStore(subscribeContext, latestContext, () => null)
   // Who is sending. A note is kept with the account that sent it, so it can be answered;
   // signed out, the panel asks for a sign-in before it offers the words at all. The
   // address itself travels as the session, verified by the worker (`point.ts`), not as a
@@ -148,19 +162,39 @@ export function Feedback() {
     setOutline(null)
   }
 
+  // What this page can attach on its own. Read per render: the panel stays open across a
+  // search, and the reader should see the newest one named before they send.
+  const pathname = toLogical(window.location.pathname)
+  const route = pageAddress(pathname, window.location.search)
+  const context = contextFor(pathname, latest)
+  const attached = context !== null || addressHasSearch(route) || selector !== null
+
   async function send() {
     if (sending) return
+    const short = assessNote({ body: note, expected, example, attached })
+    if (short !== null) {
+      setSaid(shortSaid(short))
+      return
+    }
     setSending(true)
     setSaid(null)
-    const pathname = toLogical(window.location.pathname)
-    const outcome: PointOutcome = await sendNote(
+    const outcome: PointResult = await sendNote(
       POINT_URL,
       noteFor({
         surface: surfaceFor(pathname),
         body: note,
-        route: pageAddress(pathname, window.location.search),
+        route,
         selector,
         quote,
+        expected,
+        example,
+        context: context ? contextLines(context) : null,
+        environment: environmentLines({
+          build: siteBuild(),
+          width: window.innerWidth,
+          height: window.innerHeight,
+          now: new Date(),
+        }),
       }),
       POINT_WIRE,
       globalThis.fetch,
@@ -170,11 +204,13 @@ export function Feedback() {
     if (outcome === 'sent') {
       setSent(true)
       setNote('')
+      setExpected('')
+      setExample('')
       setSelector(null)
       setQuote(null)
       return
     }
-    setSaid(outcomeSaid(outcome))
+    setSaid(typeof outcome === 'object' ? outcome.refused : outcomeSaid(outcome))
   }
 
   async function signIn() {
@@ -314,6 +350,37 @@ export function Feedback() {
                     onChange={(e) => setNote(e.target.value)}
                     className="w-full resize-y rounded-md border border-lawfare-line-strong bg-background p-2 text-[13px] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                   />
+                  <textarea
+                    rows={2}
+                    value={expected}
+                    placeholder={POINT.expected}
+                    aria-label={POINT.expected}
+                    data-feedback="expected"
+                    onChange={(e) => setExpected(e.target.value)}
+                    className="w-full resize-y rounded-md border border-lawfare-line-strong bg-background p-2 text-[13px] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  />
+                  {attached ? (
+                    context !== null && (
+                      <p className="text-xs text-lawfare-text-secondary" data-feedback="attached">
+                        {POINT.attached}{' '}
+                        <span className="text-foreground">
+                          {context.question
+                            ? `“${context.question.length > 90 ? context.question.slice(0, 89) + '…' : context.question}”`
+                            : `${context.surface} ${context.mode}`}
+                        </span>
+                      </p>
+                    )
+                  ) : (
+                    <input
+                      type="text"
+                      value={example}
+                      placeholder={POINT.example}
+                      aria-label={POINT.example}
+                      data-feedback="example"
+                      onChange={(e) => setExample(e.target.value)}
+                      className="w-full rounded-md border border-lawfare-line-strong bg-background px-2 py-1.5 text-[13px] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    />
+                  )}
                   {paid.email && (
                     <p className="text-xs text-lawfare-text-secondary">
                       {POINT.sentAs} <span className="text-foreground">{paid.email}</span>

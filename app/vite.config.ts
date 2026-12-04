@@ -45,6 +45,16 @@ export default defineConfig(({ command }) => ({
    * someone. Write-to-source stays off there; there is no dev server to take it.
    */
   define: {
+    /**
+     * The commit this build was made from, for a feedback note to say which site
+     * answered (`src/feedback/point.ts`). GitHub Actions sets GITHUB_SHA on every
+     * step, so the CI and deploy builds carry it with no workflow change;
+     * VITE_BUILD_COMMIT names one for a build made elsewhere. Empty for a local
+     * build, which a note then says nothing about rather than guessing.
+     */
+    __RT_BUILD__: JSON.stringify(
+      (process.env.VITE_BUILD_COMMIT || process.env.GITHUB_SHA || '').slice(0, 12),
+    ),
     __RT_TUNE__: JSON.stringify(
       command === 'serve' || process.env.VITE_TUNER === '1',
     ),

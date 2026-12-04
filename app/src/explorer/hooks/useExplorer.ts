@@ -24,7 +24,9 @@ import {
   type ExplorerTurnRequest,
 } from '@lawfare/ragtime-client'
 
+import { contextFromTurns, noteContext } from '@/feedback/context'
 import { beginInteraction } from '@/lib/interaction'
+import { toLogical } from '@/lib/routing'
 import { explainRefusal } from '../model/allowance.ts'
 import { mergePinnedCorpora, normalizeBrief } from '../model/brief.ts'
 import { readPin } from '../model/handoff.ts'
@@ -312,6 +314,14 @@ export function useExplorer({ workerUrl, auth }: ExplorerOptions): Explorer {
       alive = false
     }
   }, [client])
+
+  // The latest turn is what a feedback note from this page is about (`feedback/context.ts`):
+  // the reader's question, what came back, the tools it ran, and the conversation id the
+  // worker's telemetry already joins these turns by.
+  useEffect(() => {
+    const context = contextFromTurns(turns, cid, toLogical(window.location.pathname))
+    if (context) noteContext(context)
+  }, [turns, cid])
 
   const phase: ExplorerPhase = brief ? 'research' : 'orient'
   const last = turns.length ? turns[turns.length - 1]! : null
