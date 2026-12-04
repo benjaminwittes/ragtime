@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react'
 import { type AuthArg, authCredentialBody, authHeaders, workerFetch } from '@lawfare/ragtime-client'
 
+import { contextFromRecord, noteContext } from '@/feedback/context.ts'
+
 import { beginInteraction } from './interaction.ts'
+import { toLogical } from './routing.ts'
 import { WORKER_URL } from './worker-url.ts'
 
 /**
@@ -163,6 +166,12 @@ export async function postUsageLog(
   record: UsageLogRecord,
   auth: AuthArg | null | undefined,
 ): Promise<boolean> {
+  // Before the gate, on every build: the feedback panel attaches the reader's latest
+  // interaction on this page to a note (`feedback/context.ts`), and this record is that
+  // interaction. It stays in the page; nothing is sent until the reader sends a note.
+  if (typeof window !== 'undefined') {
+    noteContext(contextFromRecord(record, toLogical(window.location.pathname)))
+  }
   if (!usageLogActiveFor(auth)) return false
   try {
     const r = await workerFetch(`${WORKER_URL}/corpus/feedback/log`, {

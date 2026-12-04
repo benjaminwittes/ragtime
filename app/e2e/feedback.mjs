@@ -86,6 +86,9 @@ const IN_BAR = '[data-feedback="open"]'
 const AFLOAT = '[data-feedback="afloat"]'
 
 const GOOGLE = `${PANEL} [data-sign-in="google"]`
+const EXPECTED = `${PANEL} [data-feedback="expected"]`
+const EXAMPLE = `${PANEL} [data-feedback="example"]`
+const ALERT = `${PANEL} [role="alert"]`
 
 const browser = await launch()
 
@@ -136,12 +139,27 @@ for (const google of [true, false]) {
   board.check('an empty note is refused in words', (await page.locator(`${PANEL} [role="alert"]`).innerText()).includes('few words'))
   board.check('and nothing was sent', sent.length === 0, sent)
 
-  await page.fill(`${PANEL} textarea`, 'The collection count looks low.')
+  // The standard: nothing on this page can be replayed on its own (no search, nothing
+  // pointed at), so a vague sentence is refused, and so is a note with no expectation or
+  // no example. Each refusal is in words, keeps the text, and sends nothing.
+  board.check('with nothing to attach, the example is asked for', await page.locator(EXAMPLE).isVisible())
+  await page.fill(`${PANEL} textarea >> nth=0`, 'results are off')
+  await page.click(`${PANEL} button:has-text("Send")`)
+  board.check('a vague sentence is refused in words', (await page.locator(ALERT).innerText()).includes('say a little more'))
+  await page.fill(`${PANEL} textarea >> nth=0`, 'The collection count looks low.')
+  await page.click(`${PANEL} button:has-text("Send")`)
+  board.check('a note with no expectation is refused in words', (await page.locator(ALERT).innerText()).includes('what you expected'))
+  await page.fill(EXPECTED, 'About 340 cases, as the tracker lists.')
+  await page.click(`${PANEL} button:has-text("Send")`)
+  board.check('a note with no example is refused in words', (await page.locator(ALERT).innerText()).includes('question or search you tried'))
+  board.check('and still nothing was sent, and the words are kept', sent.length === 0 && (await page.locator(`${PANEL} textarea >> nth=0`).inputValue()) === 'The collection count looks low.', sent)
+  await page.fill(EXAMPLE, 'ai liability collection')
   await page.screenshot({ path: `${SHOTS}/feedback-hub-open.png` })
   await page.click(`${PANEL} button:has-text("Send")`)
   await page.waitForSelector(`${PANEL} [role="status"]`)
   board.check('the reader is thanked', (await page.locator(`${PANEL} [role="status"]`).innerText()).includes('Thank you'))
-  board.check('one report went, in the route’s three words', sent.length === 1 && sent[0].summary === 'Site feedback: The collection count looks low.' && sent[0].observed === 'The collection count looks low.' && typeof sent[0].expected === 'string', sent)
+  board.check('one report went, with what was seen and what was expected', sent.length === 1 && sent[0].summary === 'Site feedback: The collection count looks low.' && sent[0].observed === 'The collection count looks low.' && sent[0].expected === 'About 340 cases, as the tracker lists.', sent)
+  board.check('the example and the time ride in the detail', /\nExample: ai liability collection\n/.test(sent[0]?.detail ?? '') && /\nSent at: \d{4}-/.test(sent[0]?.detail ?? ''), sent[0])
   board.check('it went as the signed-in reader, by session and not by a typed address', bearer.length === 1 && bearer[0] === true && !JSON.stringify(sent[0]).includes(SESSION_EMAIL), { bearer, sent })
   board.check('it says which page, and names this client', sent[0]?.detail?.startsWith('Page: /\nSurface: ragtime') && sent[0]?.client?.name === 'ragtime-web', sent[0])
   await page.screenshot({ path: `${SHOTS}/feedback-hub-sent.png` })
@@ -168,11 +186,28 @@ for (const google of [true, false]) {
   await page.waitForTimeout(200)
   board.check('pointing at a link does not follow it', page.url() === before, page.url())
   board.check('the panel names what was pointed at', (await page.locator(`${PANEL} [title]`).count()) === 1)
-  await page.fill(`${PANEL} textarea`, 'This link is easy to miss.')
+  board.check('pointing is something to replay: no example asked for', (await page.locator(EXAMPLE).count()) === 0)
+  await page.fill(`${PANEL} textarea >> nth=0`, 'This link is easy to miss.')
+  await page.fill(EXPECTED, 'A link that stands out.')
   await page.screenshot({ path: `${SHOTS}/feedback-pointed.png` })
   await page.click(`${PANEL} button:has-text("Send")`)
   await page.waitForSelector(`${PANEL} [role="status"]`)
   board.check('the report carries the element and what it says', /Pointed at: .+\nIt says: Explorer/.test(sent[0]?.detail ?? ''), sent[0])
+  await ctx.close()
+}
+
+// ── A search in the address: a short note goes, and says which search ─────────────────
+{
+  log('— a search in the address —')
+  const { ctx, sent } = await ctxAnswering(browser, DESKTOP)
+  const page = await ctx.newPage()
+  await page.goto(BASE + '/corpus/olc?q=emergency+powers&feedback=1', { waitUntil: 'networkidle' })
+  board.check('a search in the address is something to replay: no example asked for', (await page.locator(EXAMPLE).count()) === 0)
+  await page.fill(`${PANEL} textarea >> nth=0`, 'Off-target.')
+  await page.fill(EXPECTED, 'The 1980 opinion.')
+  await page.click(`${PANEL} button:has-text("Send")`)
+  await page.waitForSelector(`${PANEL} [role="status"]`)
+  board.check('the short note went, with the search in its page', sent.length === 1 && sent[0].detail.startsWith('Page: /corpus/olc?q=emergency+powers\n'), sent[0])
   await ctx.close()
 }
 
@@ -206,7 +241,9 @@ for (const google of [true, false]) {
   const page = await ctx.newPage()
   await page.goto(BASE + '/?feedback=1', { waitUntil: 'networkidle' })
   board.check('the panel is open on arrival', await page.locator(PANEL).isVisible())
-  await page.fill(`${PANEL} textarea`, 'Opened from a link.')
+  await page.fill(`${PANEL} textarea >> nth=0`, 'Opened from a link someone sent me.')
+  await page.fill(EXPECTED, 'The page the link names.')
+  await page.fill(EXAMPLE, 'the link itself')
   await page.click(`${PANEL} button:has-text("Send")`)
   await page.waitForSelector(`${PANEL} [role="status"]`)
   board.check('and the page it reports is the page, not the link', sent[0]?.detail?.startsWith('Page: /\n'), sent[0])
@@ -220,11 +257,13 @@ for (const google of [true, false]) {
   const page = await ctx.newPage()
   await page.goto(BASE + '/', { waitUntil: 'networkidle' })
   await page.click(IN_BAR)
-  await page.fill(`${PANEL} textarea`, 'One more.')
+  await page.fill(`${PANEL} textarea >> nth=0`, 'One more note about the hub page.')
+  await page.fill(EXPECTED, 'Nothing different.')
+  await page.fill(EXAMPLE, 'habeas')
   await page.click(`${PANEL} button:has-text("Send")`)
   await page.waitForSelector(`${PANEL} [role="alert"]`)
   board.check('a refusal for volume says so', (await page.locator(`${PANEL} [role="alert"]`).innerText()).includes('Too many'))
-  board.check('and keeps what was written', (await page.locator(`${PANEL} textarea`).inputValue()) === 'One more.')
+  board.check('and keeps what was written', (await page.locator(`${PANEL} textarea >> nth=0`).inputValue()) === 'One more note about the hub page.')
   await ctx.close()
 }
 
