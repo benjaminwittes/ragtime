@@ -24,6 +24,7 @@ import { TOUR } from '@/tour/steps'
 import { TICKS, type SampleSet } from './samples'
 import { searchedAsLine } from '@/lib/searched-as'
 import { useTick } from './tune'
+import { fanCount, hubFan } from './fan'
 import { SaveToRecordbench } from '@/components/SaveToRecordbench'
 import {
   FALLBACK_NOTICE,
@@ -80,6 +81,9 @@ gsap.registerPlugin(useGSAP)
  * nobody chose it.
  */
 const HUB_KEYWORD_CORPORA: CorpusSlug[] = hubKeywordSpokes.map((s) => s.slug)
+
+/** The fan against the hub's whole, so a count never reads as a miscount (`fan.ts`). */
+const FAN = hubFan()
 
 /* The hub's motion, in seconds, because GSAP counts in seconds.
  *
@@ -445,7 +449,7 @@ export function HubKeywordSearch({
         {loading && (
           <p className="mt-2 flex items-center justify-center gap-2 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
             <span aria-hidden="true" className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-lawfare-teal" />
-            Searching {HUB_KEYWORD_CORPORA.length} corpora…
+            Searching {fanCount(FAN)}…
           </p>
         )}
       </div>
@@ -726,7 +730,7 @@ function HubKeywordResults({
               ? corporaWithHits
                   .map((c) => `${response.per_corpus[c]?.count.toLocaleString()} ${shortLabel(c)}`)
                   .join(' · ')
-              : `searched ${corpora.length} corpora`}
+              : `searched ${fanCount({ ...FAN, searched: corpora.length })}`}
           </p>
         </div>
         {noticeOnTop && (
@@ -742,6 +746,7 @@ function HubKeywordResults({
             {searchedAs}
           </p>
         )}
+        <NotSearched onNavigate={onNavigate} />
       </div>
       {/* One column, no gap — the same argument the corpus list above makes. Two ruled
           stacks whose result counts differ give two cadences that agree nowhere, and the
@@ -895,6 +900,42 @@ function CorpusResultCard({
         </p>
       )}
     </article>
+  )
+}
+
+/**
+ * The hub's corpora that Search leaves out, each a link to its own page. The
+ * hub shows them as cards, so a reader counting cards against the results
+ * needs to hear they were not searched, rather than wonder where they went.
+ */
+function NotSearched({ onNavigate }: { onNavigate: (path: string) => void }) {
+  if (FAN.left.length === 0) return null
+  const last = FAN.left.length - 1
+  return (
+    <p data-testid="hub-not-searched" className="mt-1 text-sm text-muted-foreground">
+      Not in this search:{' '}
+      {FAN.left.map((spoke, i) => {
+        const href = `/corpus/${spoke.slug}`
+        return (
+          <span key={spoke.slug}>
+            {i > 0 && (i === last ? (last > 1 ? ', and ' : ' and ') : ', ')}
+            <a
+              href={toHref(href)}
+              onClick={(e) => {
+                if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault()
+                  onNavigate(href)
+                }
+              }}
+              className="text-primary hover:underline"
+            >
+              {spoke.title}
+            </a>
+          </span>
+        )
+      })}
+      . {FAN.left.length === 1 ? 'It searches' : 'Each searches'} on its own page.
+    </p>
   )
 }
 
