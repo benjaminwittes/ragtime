@@ -18,9 +18,7 @@ import { useAuth } from '@/lib/use-auth'
 import { downloadCsv } from '@/lib/export-csv'
 import { BOOKS_COLUMNS } from '@/lib/export-columns'
 import { newInteractionId, postUsageLog } from '@/lib/usage-log'
-import { BackToHubLink } from '../components/BackToHubLink'
 import { ExportBar } from '../components/ExportBar'
-import { SpokeIdentity } from '../components/SpokeIdentity'
 import { BooksFilterForm } from './BooksFilterForm'
 import { BooksRecordDetailSheet } from './BooksRecordDetailSheet'
 import { BooksResultsList } from './BooksResultsList'
@@ -210,7 +208,7 @@ export function BooksSpokeShell({ spoke }: { spoke: CorpusSpoke }) {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <BooksHeader spoke={spoke} facets={facets} loading={facetsLoading} error={facetsError} />
+      <BooksHeader facets={facets} loading={facetsLoading} error={facetsError} />
       {/* No mode row: manual_filter is the only mode, and a row of one button
           is a choice the reader cannot make. */}
       <BooksFilterForm
@@ -252,12 +250,10 @@ export function BooksSpokeShell({ spoke }: { spoke: CorpusSpoke }) {
  * away — it is the part of this corpus a reader most needs and least expects.
  */
 function BooksHeader({
-  spoke,
   facets,
   loading,
   error,
 }: {
-  spoke: CorpusSpoke
   facets: BooksFacets | undefined
   loading: boolean
   error: string | undefined
@@ -268,8 +264,6 @@ function BooksHeader({
       : undefined
   return (
     <section className="border-b border-border bg-card px-6 py-5">
-      <SpokeIdentity spoke={spoke} />
-      <BackToHubLink className="mb-3" />
       <p className="max-w-3xl text-sm text-muted-foreground">{booksDisclosure(facets)}</p>
       <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <HoldingTile label="Records" value={facets?.record_count} loading={loading} />

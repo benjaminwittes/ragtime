@@ -19,8 +19,6 @@ import { readCarryoverQuery } from '@/lib/routing'
 import { useOpenDeepLinkedDocument } from '@/lib/use-deep-link'
 import { usePaid } from '@/auth/use-paid'
 import { useAuth } from '@/lib/use-auth'
-import { BackToHubLink } from '../components/BackToHubLink'
-import { SpokeIdentity } from '../components/SpokeIdentity'
 import { ExportBar } from '../components/ExportBar'
 import {
   ResultsPaneHeader,
@@ -371,8 +369,6 @@ function EacHeader({
   // tile shows the snapshot date instead, which is always true.
   return (
     <section className="border-b border-border bg-card px-6 py-5">
-      <SpokeIdentity spoke={spoke} />
-      <BackToHubLink className="mb-3" />
       <p className="max-w-3xl text-sm text-muted-foreground">
         {spoke.plainEnglishDisclosure}
       </p>
