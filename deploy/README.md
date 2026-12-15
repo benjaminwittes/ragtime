@@ -120,6 +120,74 @@ Each deploy lands in `releases/<commit-sha>/` and then moves the `current`
 symlink, so the swap is atomic and no visitor sees a half-copied tree. The five
 most recent releases are kept.
 
+## Staging
+
+A second site on the same box: `staging.ragtime.lawfaremedia.org`, serving the
+`staging` branch built against the staging Worker (`ragtimeproxy-staging`,
+ragtime-worker `DEPLOY.md` → *Staging*). It is where a new look or feature is
+shown before it is merged to `main`. It sits behind basic auth and sends
+`X-Robots-Tag: noindex`.
+
+Two things it is not. **It is not a second accounts database:** the app's
+sign-in default is the accounts project, and the staging Worker verifies tokens
+from that same project, so signing in on staging signs in to your real
+account. **It is not a second box:** it shares Caddy, the deploy account and
+the host key with production. `deploy/staging.caddy` imports the same
+`ragtime_site` snippet as production, so headers, policy and routing cannot
+drift between them.
+
+### Setting it up, once
+
+```bash
+# 1. DNS (Cloudflare): A staging.ragtime.lawfaremedia.org → <box ip>, DNS only
+#    (grey cloud), tag cf_tags=ragtime. Grey for the same HTTP-01 reason as above.
+
+# 2. On the box: the release tree, owned by the deploy account.
+install -d -o deploy -g deploy /srv/ragtime-staging /srv/ragtime-staging/releases
+
+# 3. On the box: the password hash, and the four variables.
+caddy hash-password            # prompts; paste the output below
+cat >>/etc/default/caddy <<'VARS'
+STAGING_HOST=staging.ragtime.lawfaremedia.org
+STAGING_API_ORIGIN=https://ragtimeproxy-staging.lawfare-media.workers.dev
+STAGING_USER=ragtime
+STAGING_PASSWORD_HASH=<the hash>
+VARS
+
+# 4. On the box: both Caddy files from this repo, validated, then reloaded.
+cp deploy/Caddyfile /etc/caddy/Caddyfile
+cp deploy/staging.caddy /etc/caddy/staging.caddy
+set -a; . /etc/default/caddy; set +a
+caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+systemctl reload caddy
+```
+
+A bcrypt hash contains `$`. Caddy reads `/etc/default/caddy` through systemd's
+`EnvironmentFile`, which takes the value literally, so write it unquoted and
+unescaped there. The `set -a` line above sources the same file through a shell,
+which does expand `$`; if `validate` complains about the hash, export
+`STAGING_PASSWORD_HASH` by hand in single quotes before validating.
+
+5. In the repository: `gh variable set STAGING_HOST --body staging.ragtime.lawfaremedia.org`,
+   then `gh variable set STAGING_DEPLOY_ENABLED --body true`. Push to `staging`
+   (or run **Deploy Staging** by hand) and the workflow ships it.
+6. In the accounts project's Auth settings, add
+   `https://staging.ragtime.lawfaremedia.org/**` to the redirect URL allowlist,
+   or a magic link sent from staging lands on production.
+
+Without `/etc/caddy/staging.caddy` installed, the production `Caddyfile` loads
+alone: the import at its end is a glob, and a glob that matches nothing is a
+warning, not an error. To take staging down, delete that file, reload Caddy and
+delete the DNS record.
+
+### Using it
+
+The `staging` branch is the staging site. Put work on it by merging or
+force-pushing a feature branch into it; it is a display branch and nothing
+merges *from* it. `main` is still the only route to production.
+
+Rollback is the same as production's, under `/srv/ragtime-staging`.
+
 ## Rolling back
 
 ```bash

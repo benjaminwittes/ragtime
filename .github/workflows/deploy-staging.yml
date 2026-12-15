@@ -1,0 +1,109 @@
+name: Deploy Staging
+
+# Publishes the `staging` branch to the staging site, built against the staging
+# Worker. Production is deploy-app.yml and is untouched by anything here.
+#
+# Same box as production, second site (deploy/staging.caddy), its own release
+# tree at /srv/ragtime-staging. The SSH connection goes to DEPLOY_HOST, the
+# box's own name, so the host key pinned in DEPLOY_KNOWN_HOSTS covers it and no
+# second key is pinned.
+#
+# INERT UNTIL SWITCHED ON, like deploy-app.yml:
+#   vars.STAGING_DEPLOY_ENABLED  'true' to arm this workflow
+#   vars.STAGING_HOST            the staging hostname, for the check at the end
+#   vars.DEPLOY_HOST, DEPLOY_USER, DEPLOY_KNOWN_HOSTS, secrets.DEPLOY_SSH_KEY
+#                                shared with deploy-app.yml
+#
+# This repository is PUBLIC. Never add a `pull_request_target` trigger here.
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+env:
+  # The staging Worker, in the Lawfare org's Cloudflare account
+  # (ragtime-worker DEPLOY.md, "Staging"). The app's sign-in default is already
+  # the accounts project the staging Worker verifies against, so only the
+  # Worker origin is overridden.
+  VITE_WORKER_URL: https://ragtimeproxy-staging.lawfare-media.workers.dev
+
+jobs:
+  deploy:
+    if: vars.STAGING_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install deps
+        working-directory: .
+        run: npm ci
+
+      # Unlike production, staging is not also built by build-app.yml on this
+      # push, so it lints here before shipping.
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_BASE: /
+
+      - name: Preserve legacy single-file app at /legacy.html
+        run: cp ../index.html dist/legacy.html
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+
+      - name: Ship
+        run: |
+          set -euo pipefail
+          ROOT=/srv/ragtime-staging
+          REL="$ROOT/releases/${GITHUB_SHA}"
+          TARGET="${DEPLOY_USER}@${DEPLOY_HOST}"
+          ssh "$TARGET" "mkdir -p '$REL'"
+          rsync -az --delete dist/ "$TARGET:$REL/"
+          ssh "$TARGET" "ln -sfn '$REL' $ROOT/current.tmp && mv -Tf $ROOT/current.tmp $ROOT/current"
+          ssh "$TARGET" "cd $ROOT/releases && ls -1dt */ | tail -n +6 | xargs -r rm -rf"
+          ssh "$TARGET" "readlink $ROOT/current"
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+
+      # Staging sits behind basic auth, and CI holds no staging password. So the
+      # check is that the gate is up: a request without credentials is a 401,
+      # and it says noindex. The release itself was confirmed over SSH above.
+      - name: Verify the gate
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /dev/null -w '%{http_code}' "https://${STAGING_HOST}/")
+          echo "unauthenticated / -> $code"
+          test "$code" = 401
+          curl -sSI "https://${STAGING_HOST}/" | grep -i '^x-robots-tag: noindex'
+        env:
+          STAGING_HOST: ${{ vars.STAGING_HOST }}

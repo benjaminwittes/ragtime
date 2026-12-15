@@ -10,9 +10,17 @@
 #
 # Root is a symlink the deploy flips, so a rollback is one `ln -sfn` and needs no
 # rebuild. See deploy/README.md.
+#
+# The site itself is a snippet, so production and staging serve the same
+# headers, policy and routing from one definition and cannot drift. Its two
+# arguments are the release root and the Worker origin for connect-src.
+# Staging is a second site on this same box, defined in deploy/staging.caddy and
+# picked up by the import at the end of this file only where that file has been
+# installed (deploy/README.md, "Staging"). Without it, this file is production
+# alone and needs no staging variables at all.
 
-{$SITE_HOST} {
-	root * /srv/ragtime-app/current
+(ragtime_site) {
+	root * {args[0]}
 	encode zstd gzip
 
 	header {
@@ -66,9 +74,9 @@
 	@legacy path /legacy.html
 	@app not path /legacy.html
 
-	header @app Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' {$API_ORIGIN} https://aikdbjprndgksibbvcfs.supabase.co; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; report-uri /csp-report; report-to csp"
+	header @app Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' {args[1]} https://aikdbjprndgksibbvcfs.supabase.co; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; report-uri /csp-report; report-to csp"
 
-	header @legacy Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://lawfare-assets-new.azureedge.net; connect-src 'self' {$API_ORIGIN} https://aikdbjprndgksibbvcfs.supabase.co; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; report-uri /csp-report; report-to csp"
+	header @legacy Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://lawfare-assets-new.azureedge.net; connect-src 'self' {args[1]} https://aikdbjprndgksibbvcfs.supabase.co; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; report-uri /csp-report; report-to csp"
 
 	# Vite content-hashes everything under /assets, so the filename changes when
 	# the bytes do and the response can be cached for a year. GitHub Pages sent a
@@ -103,3 +111,11 @@
 		file_server
 	}
 }
+
+{$SITE_HOST} {
+	import ragtime_site /srv/ragtime-app/current {$API_ORIGIN}
+}
+
+# A glob that matches nothing is a warning, not an error, so a box without
+# staging loads this file unchanged.
+import /etc/caddy/staging*.caddy
