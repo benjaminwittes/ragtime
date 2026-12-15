@@ -20,6 +20,8 @@ import { readCarryoverQuery } from '@/lib/routing'
 import { useOpenDeepLinkedDocument } from '@/lib/use-deep-link'
 import { qualifiedId } from '@/lib/deep-link'
 import { useAuth } from '@/lib/use-auth'
+import { BackToHubLink } from '../components/BackToHubLink'
+import { SpokeIdentity } from '../components/SpokeIdentity'
 import { ExportBar } from '../components/ExportBar'
 import { ResultsPaneHeader } from '../components/SemanticResultsList'
 import { downloadCsv } from '@/lib/export-csv'
@@ -361,6 +363,8 @@ function StateCodesHeader({
   const notInForce = m ? m.section_count - m.in_force_count : undefined
   return (
     <section className="border-b border-border bg-card px-6 py-5">
+      <SpokeIdentity spoke={spoke} />
+      <BackToHubLink className="mb-3" />
       <p className="max-w-3xl text-sm text-muted-foreground">
         {spoke.plainEnglishDisclosure}
       </p>

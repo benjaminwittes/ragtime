@@ -39,6 +39,8 @@ import { useAuth } from '@/lib/use-auth'
 import { cn } from '@/lib/utils'
 import { isAmaPreflightSkipped } from '@/lib/ama-preflight-skip'
 import { AmaPreflight } from '../components/AmaPreflight'
+import { BackToHubLink } from '../components/BackToHubLink'
+import { SpokeIdentity } from '../components/SpokeIdentity'
 import { ClaudeAmaForm, type AmaLogLine } from '../components/ClaudeAmaForm'
 import { ExportBar } from '../components/ExportBar'
 import { SaveToRecordbench } from '@/components/SaveToRecordbench'
@@ -1002,10 +1004,12 @@ function SanctionsHeader({
   error: string | undefined
 }) {
   return (
-    // The band is page material now, not chrome: the title, the way back and the
-    // in-corpus search are in the browse header above it (CorpusBrowse). What is
-    // left is about this corpus.
+    // The band is page material now, not chrome: the title goes up to the site's
+    // one bar through SpokeIdentity, and the docs and AI-access buttons are in
+    // that bar once for the whole site. What is left is about this corpus.
     <section className="border-b border-border bg-card px-6 py-5">
+      <SpokeIdentity spoke={spoke} />
+      <BackToHubLink className="mb-3" />
       <p className="max-w-3xl text-sm text-muted-foreground">
         {spoke.plainEnglishDisclosure}
       </p>
