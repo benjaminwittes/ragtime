@@ -1684,7 +1684,8 @@ async function submitMagicLink() {
 
 // Sign out of paid mode and return to the chooser.
 async function paidSignOut() {
-  try { if (sbClient) await sbClient.auth.signOut(); } catch (e) { /* ignore */ }
+  // Local scope: this browser only. The default (global) would also end a connected client's sign-in.
+  try { if (sbClient) await sbClient.auth.signOut({ scope: 'local' }); } catch (e) { /* ignore */ }
   paidAccess = {
     signedIn: false, session: null, email: null,
     balanceCents: 0, perQueryCapCents: 500, ledger: []

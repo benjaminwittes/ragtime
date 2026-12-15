@@ -258,7 +258,11 @@ export function PaidProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const sb = getSupabase()
     try {
-      await sb.auth.signOut()
+      // Local scope: sign out of this browser only. The default (global)
+      // ends every session the person has, including the sign-in a connected
+      // client such as Claude holds, which then fails its next refresh and
+      // asks them to sign in again.
+      await sb.auth.signOut({ scope: 'local' })
     } catch {
       // Swallow — SIGNED_OUT event handler still clears local state below.
     }
