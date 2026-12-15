@@ -1,8 +1,7 @@
-import { useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { AskBox } from '@/components/AskBox'
-import { Owl } from '@/components/Owl'
 import { SurfaceIntro } from '@/components/SurfaceIntro'
 import { useDocs } from '@/docs/DocsContext'
 import { cn } from '@/lib/utils'
@@ -15,16 +14,15 @@ import {
   runHubKeyword,
   type CorpusSlug,
 } from '@lawfare/ragtime-client'
-import { hubKeywordSpokes, spokeGroups, spokes } from '@/spokes/registry'
-import { numberWord } from '@/lib/number-words'
+import { hubKeywordSpokes } from '@/spokes/registry'
 import { useAuth } from '@/lib/use-auth'
 import { newInteractionId, postUsageLog } from '@/lib/usage-log'
-import { startTour } from '@/tour/start'
-import { TOUR } from '@/tour/steps'
 import { TICKS, type SampleSet } from './samples'
 import { searchedAsLine } from '@/lib/searched-as'
 import { useTick } from './tune'
 import { fanCount, hubFan } from './fan'
+import { HoldingsFilter } from './HoldingsFilter'
+import { filterLabel } from './filter-label'
 import { SaveToRecordbench } from '@/components/SaveToRecordbench'
 import {
   FALLBACK_NOTICE,
@@ -102,15 +100,22 @@ const CARET_ROOM = 2
 
 export function HubKeywordSearch({
   onNavigate,
-  corporaId,
+  preset,
 }: {
   onNavigate: (path: string) => void
-  /** The id of the corpus section below, which the foot line scrolls to. Owned by `Hub`. */
-  corporaId: string
+  /**
+   * A search to run now, from outside the box: a sample search on the page below.
+   * `nonce` changes on every click, so the same sample clicked twice runs twice.
+   */
+  preset?: { q: string; corpora: CorpusSlug[]; nonce: number } | null
 }) {
   const auth = useAuth()
   const docs = useDocs()
   const [query, setQuery] = useState('')
+  // The Filter (mock-up, 2026-12): which holdings a search goes to. Empty is all
+  // of the searchable ones, which is what the hub always searched before.
+  const [selected, setSelected] = useState<Set<CorpusSlug>>(() => new Set())
+  const [filterOpen, setFilterOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [response, setResponse] = useState<HubKeywordResponse | null>(null)
@@ -141,18 +146,22 @@ export function HubKeywordSearch({
   // The form, the `preventDefault`, and the refusal to search for nothing are AskBox's
   // now — the same three the Explorer's composer had written separately — so what is left
   // here is the fan-out itself and what it does with an answer.
-  async function runSearch() {
-    const q = query.trim()
+  async function runSearch(override?: { q: string; corpora: CorpusSlug[] }) {
+    const q = (override?.q ?? query).trim()
+    const pick = override ? new Set(override.corpora) : selected
+    const corpora = (pick.size === 0
+      ? HUB_KEYWORD_CORPORA
+      : HUB_KEYWORD_CORPORA.filter((c) => pick.has(c))) as HubCorpusSlug[]
     const seq = ++searchSeq.current
     setLoading(true)
     setFallbackLoading(false)
     setError(null)
     try {
-      const r = await runHubKeyword(q, HUB_KEYWORD_CORPORA as HubCorpusSlug[])
+      const r = await runHubKeyword(q, corpora)
       if (seq !== searchSeq.current) return
       setResponse(r)
       setSubmittedQuery(q)
-      if (hubWantsFallback(r)) void addFallback(seq, q, r)
+      if (hubWantsFallback(r)) void addFallback(seq, q, r, corpora)
       void postUsageLog(
         {
           interaction_id: newInteractionId(),
@@ -160,7 +169,7 @@ export function HubKeywordSearch({
           mode: 'keyword',
           question: q,
           plan: {
-            corpora: HUB_KEYWORD_CORPORA,
+            corpora,
             per_corpus_counts: Object.fromEntries(
               Object.entries(r.per_corpus).map(([k, v]) => [k, v?.count ?? 0]),
             ),
@@ -177,10 +186,15 @@ export function HubKeywordSearch({
 
   // The second ask: the same words with the fallback, laid onto the first
   // answer's empty corpora. A failure leaves the keyword answer as it is.
-  async function addFallback(seq: number, q: string, first: HubKeywordResponse) {
+  async function addFallback(
+    seq: number,
+    q: string,
+    first: HubKeywordResponse,
+    corpora: HubCorpusSlug[],
+  ) {
     setFallbackLoading(true)
     try {
-      const second = await runHubKeyword(q, HUB_KEYWORD_CORPORA as HubCorpusSlug[], HUB_SEARCH)
+      const second = await runHubKeyword(q, corpora, HUB_SEARCH)
       if (seq === searchSeq.current) setResponse(withHubFallbackFrom(first, second))
     } catch {
       // Best-effort: the keyword answer already stands.
@@ -192,6 +206,20 @@ export function HubKeywordSearch({
   function submit() {
     void runSearch()
   }
+
+  // A sample search below the band: put its words in the box and its holdings in
+  // the Filter, then run it, so what the reader sees is what was searched.
+  const lastPreset = useRef<number | null>(null)
+  useEffect(() => {
+    if (!preset || lastPreset.current === preset.nonce) return
+    lastPreset.current = preset.nonce
+    setQuery(preset.q)
+    setSelected(new Set(preset.corpora))
+    hero.current?.scrollIntoView({ block: 'start' })
+    void runSearch(preset)
+    // runSearch reads state through its argument here, so the preset alone is the dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset])
 
   /**
    * Tab, in an empty box, takes the question on screen.
@@ -211,9 +239,6 @@ export function HubKeywordSearch({
   }
 
   const canSubmit = !loading && query.trim().length > 0
-  // Anything below the box — results or a failure — ends the hero's claim on the
-  // viewport. A tall hero with the answer under it is an answer nobody scrolls to.
-  const answered = response !== null || error !== null
 
   return (
     // The first screen, measured against the bar above it: `--site-bar-h` is
@@ -224,15 +249,13 @@ export function HubKeywordSearch({
     // first screen wants it.
     <section
       ref={hero}
-      className={cn(
-        'flex flex-col',
-        !answered && 'min-h-[calc(100dvh-var(--site-bar-h))]',
-      )}
+      // The mock-up's band is its padding, not the viewport (2026-12, staging).
+      className="flex flex-col"
     >
       {/* The band (`hub.css`): the deep-teal ground of the home-page mock-up, under
           the title, the box and the two ways in, and nothing else — the foot line and
           any results below stay on paper, where they are read. */}
-      <div className={cn('rt-band flex flex-col justify-center py-10 sm:py-14', !answered && 'flex-1')}>
+      <div className="rt-band flex flex-col justify-center py-14 sm:pb-[104px] sm:pt-[100px]">
         <SurfaceIntro
           level={1}
           className="text-center"
@@ -245,10 +268,6 @@ export function HubKeywordSearch({
           // where it was at 540 and 537, and the foot line is still on the first screen.
           //
           // Its lantern comes up while a search is out, and is lit after dark regardless.
-          figure={
-            <Owl pose="stacks" lantern={loading ? 'searching' : 'dark'} keepsHours className="w-full" />
-          }
-          figureClassName="mx-auto mb-5 w-[5.5rem] sm:mb-6 sm:w-28"
           // One whole sentence per corpus, and the h1 holds nothing but the
           // sentence: no span, no live region, no second heading, no button.
           // What crosses between two corpora is the whole line's opacity, which
@@ -266,7 +285,7 @@ export function HubKeywordSearch({
           // was written, twenty-four once each corpus got a second sentence for
           // Search mode, and the widest is still the same litigation "Ask" line,
           // so the cap did not move.
-          headingClassName="mx-auto max-w-5xl font-serif text-[2.2rem] font-medium leading-[1.12] tracking-tight text-balance text-white sm:text-[3.25rem]"
+          headingClassName="mx-auto max-w-5xl font-serif text-[2.2rem] font-normal leading-[1.15] tracking-[-0.4px] text-balance text-white sm:text-[50px]"
           // The site speaking for itself, in Ben Wittes's words (2026-09-30), where one
           // line used to name the four groups below. It is a paragraph rather than a
           // line, so it takes a wider measure than that line had and a size down at
@@ -279,13 +298,10 @@ export function HubKeywordSearch({
           // than read from the worker. It is an order of magnitude and not a count —
           // the book catalogue alone is past ten million — but it is still a claim
           // nothing re-checks, so it is worth a look whenever a large corpus leaves.
-          ledeClassName="mx-auto mt-4 max-w-2xl font-serif text-base italic leading-snug text-[var(--rt-band-ink-soft)] text-pretty sm:text-lg sm:leading-normal"
-          lede={
-            <>
-              I am RAGtime. I have tens of millions of records. I can help you look broadly. I
-              can help you go deep. Ask me anything.
-            </>
-          }
+          // The owl and the "I am RAGtime" paragraph are not in the mock-up's band
+          // (2026-12, staging); the Explorer still has its owl.
+          ledeClassName="hidden"
+          lede={null}
         />
 
         {/* `group` here is what lets the Tab hint appear on focus without either
@@ -294,7 +310,7 @@ export function HubKeywordSearch({
             anything inside it. */}
         <div
           id="hub-ask"
-          className="group mt-8"
+          className="group mt-8 sm:mt-[34px]"
         >
           {/* The same component the Explorer's composer is, wearing this surface's clothes.
               Five of the measurements below are `var(--ask-*)` rather than literals — the
@@ -308,7 +324,7 @@ export function HubKeywordSearch({
               drawn at is said out loud here rather than lost with the utility. `pr-14` stays
               a literal — it is room for the submit control that sits on top of the field,
               which is this skin's arrangement and not a decision the composer also makes. */}
-          <div className="relative mx-auto max-w-3xl">
+          <div className="rt-sbox relative mx-auto max-w-[860px]">
             <AskBox
               as="input"
               inputType="search"
@@ -329,7 +345,7 @@ export function HubKeywordSearch({
               maxLength={200}
               ariaLabel="Cross-corpus search"
               fieldClassName={cn(
-                'block w-full rounded-[var(--ask-radius)] border-[length:var(--ask-border-width)] border-transparent bg-card py-[var(--ask-pad-y)] pl-[var(--ask-pad-x)] pr-14 font-serif text-[length:var(--ask-font-size)] leading-7 text-foreground shadow-sm',
+                'block w-full rounded-[var(--ask-radius)] border-[length:var(--ask-border-width)] border-transparent bg-card py-[var(--ask-pad-y)] pl-[var(--ask-pad-x)] pr-14 sm:pr-48 font-serif text-[length:var(--ask-font-size)] leading-7 text-foreground shadow-sm',
                 'placeholder:text-lawfare-muted focus:outline-none focus:ring-2 focus:ring-primary/30',
                 loading && 'cursor-not-allowed opacity-60',
               )}
@@ -340,6 +356,21 @@ export function HubKeywordSearch({
               )}
               submitLabel={loading ? '…' : '→'}
             />
+            {/* The Filter, at the right end of the box (mock-up, 2026-12): which holdings
+                the search goes to. Hidden below `sm`, where the box has no room for it. */}
+            <button
+              type="button"
+              className="rt-scopebtn absolute right-14 top-1/2 hidden -translate-y-1/2 sm:flex"
+              onClick={() => setFilterOpen(true)}
+              title="Choose holdings"
+              aria-haspopup="dialog"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3l9 5-9 5-9-5 9-5z" />
+                <path d="M3 13l9 5 9-5" />
+              </svg>
+              <span>{filterLabel(selected)}</span>
+            </button>
             {/* The sample, standing exactly where the placeholder would. It is
                 laid over the field rather than inside it, and every measurement
                 that puts it on the same line as the reader's own typing is read
@@ -370,7 +401,7 @@ export function HubKeywordSearch({
                 ref={skin}
                 aria-hidden="true"
                 data-stage-skip=""
-                className="pointer-events-none absolute inset-y-0 left-0 right-14 flex items-center overflow-hidden border-[length:var(--ask-border-width)] border-transparent pl-[var(--ask-pad-x)] font-serif text-[length:var(--ask-font-size)] leading-7 text-lawfare-muted"
+                className="pointer-events-none absolute inset-y-0 left-0 right-14 sm:right-48 flex items-center overflow-hidden border-[length:var(--ask-border-width)] border-transparent pl-[var(--ask-pad-x)] font-serif text-[length:var(--ask-font-size)] leading-7 text-lawfare-muted"
               >
                 <span ref={reel} className="inline-flex shrink-0 items-center whitespace-pre">
                   <span ref={typed} />
@@ -416,30 +447,19 @@ export function HubKeywordSearch({
               it sits under the middle like everything else in the hero. A lone
               twelve-character link at the far left read as stranded once the
               sentence that used to fill that line was gone. */}
-          <p className="mx-auto mt-1 max-w-3xl px-1 text-center text-sm">
-            <button
-              type="button"
-              onClick={() => docs.open('getting-started')}
-              className="text-[var(--rt-band-ink)] underline-offset-2 hover:underline"
-            >
-              Start here →
-            </button>
-            {/* The second way in, for the reader who would rather be shown than read:
-                the tour points at this page's own controls in turn (`tour/Tour.tsx`).
-                On the same line as the link it sits beside, so it costs the first
-                screen no height — the box above does not move for it. */}
-            <span aria-hidden="true" className="mx-2 text-[var(--rt-band-ink-soft)]">
-              ·
-            </span>
-            <button
-              type="button"
-              onClick={startTour}
-              data-tour="start"
-              className="text-[var(--rt-band-ink)] underline-offset-2 hover:underline"
-            >
-              {TOUR.start}
+          <p className="rt-howto mx-auto mt-1 max-w-[860px] px-1 text-right">
+            New here?{' '}
+            <button type="button" onClick={() => docs.open('getting-started')}>
+              Learn how to search RAGtime
             </button>
           </p>
+          {filterOpen && (
+            <HoldingsFilter
+              selected={selected}
+              onSave={setSelected}
+              onClose={() => setFilterOpen(false)}
+            />
+          )}
         </div>
       </div>
 
@@ -479,31 +499,6 @@ export function HubKeywordSearch({
           prose is a page that will one day say it while showing twelve. It goes
           when the hero collapses: by then the thing below the box is the answer,
           and pointing past it would be pointing away from it. */}
-      {!answered && (
-        <div className="pb-8 pt-4 text-center">
-          <button
-            type="button"
-            onClick={() => {
-              const el = document.getElementById(corporaId)
-              if (!el) return
-              el.scrollIntoView({
-                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                  ? 'auto'
-                  : 'smooth',
-                block: 'start',
-              })
-            }}
-            className="text-sm text-lawfare-text-warm transition-colors duration-150 hover:text-lawfare-teal"
-          >
-            {sentenceCase(numberWord(spokes.length))} corpora in{' '}
-            {numberWord(spokeGroups.length)} groups{' '}
-            {/* Inline-block, because a transform does nothing to an inline box. */}
-            <span aria-hidden="true" className="inline-block motion-safe:animate-nudge">
-              ↓
-            </span>
-          </button>
-        </div>
-      )}
     </section>
   )
 }
@@ -684,9 +679,6 @@ function keystroke(previous: string | undefined): number {
  * this line is prose. It reads the registry, so the day a twelfth corpus lands
  * the sentence says twelve without anyone remembering to come here.
  */
-function sentenceCase(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1)
-}
 
 function HubKeywordResults({
   response,

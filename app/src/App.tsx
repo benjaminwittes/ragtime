@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { CheckoutReturnGate } from '@/auth/CheckoutReturnGate'
 import { Owl } from '@/components/Owl'
 import { SiteBar, SiteBarSlotProvider } from '@/components/SiteBar'
+import { SiteFooter } from '@/components/SiteFooter'
 import { Hub } from '@/hub/Hub'
 import { PrivacyPolicy } from '@/legal/PrivacyPolicy'
 import { TermsOfService } from '@/legal/TermsOfService'
@@ -238,6 +239,9 @@ function App() {
           />
         )}
         {surface}
+        {/* The mock-up's footer (2026-12, staging) closes every scrolling page; the
+            Explorer is a fixed column and the stage is a seat, so neither takes it. */}
+        {!onExplorer && route.kind !== 'stage' && <SiteFooter />}
       </div>
       <CheckoutReturnGate />
       {/* Beside the route for the same reason the bar is above it: the tour crosses
