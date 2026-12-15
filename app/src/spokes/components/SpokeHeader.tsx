@@ -1,6 +1,4 @@
 import type { CorpusHoldings, CorpusSpoke } from '@lawfare/ragtime-client'
-import { BackToHubLink } from './BackToHubLink'
-import { SpokeIdentity } from './SpokeIdentity'
 
 /**
  * The spoke's orientation band: plain-English disclosure (brief #6 decision
@@ -11,8 +9,8 @@ import { SpokeIdentity } from './SpokeIdentity'
  * + holdings are the always-visible orientation at the top of the spoke.
  *
  * It is a `<section>` rather than a `<header>` now, and the two things in it
- * that were chrome have left: the title goes up to the site's one bar through
- * {@link SpokeIdentity}, and the docs and AI-access buttons are in that bar
+ * that were chrome have left: the title and the way back are in the
+ * browse header above it (`CorpusBrowse`), and the docs and AI-access buttons are in that bar
  * once for the whole site instead of once per spoke. What stays is what is
  * about this corpus rather than about the site.
  */
@@ -34,9 +32,7 @@ export function SpokeHeader({
 
   return (
     <section className="border-b border-border bg-card">
-      <SpokeIdentity spoke={spoke} />
       <div className="mx-auto max-w-6xl px-6 py-5">
-        <BackToHubLink className="mb-3" />
         {disclosure && (
           <p className="text-sm text-muted-foreground">{disclosure}</p>
         )}

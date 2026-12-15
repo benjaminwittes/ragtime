@@ -6,6 +6,7 @@ import { Hub } from '@/hub/Hub'
 import { PrivacyPolicy } from '@/legal/PrivacyPolicy'
 import { TermsOfService } from '@/legal/TermsOfService'
 import { SpokeShell } from '@/spokes/SpokeShell'
+import { CorpusBrowse } from '@/spokes/components/CorpusBrowse'
 import { BooksSpokeShell } from '@/spokes/books/BooksSpokeShell'
 import { CfrSpokeShell } from '@/spokes/cfr/CfrSpokeShell'
 import { CommentarySpokeShell } from '@/spokes/commentary/CommentarySpokeShell'
@@ -288,10 +289,9 @@ function spokeShell(spoke: CorpusSpoke) {
     ) : (
       <SpokeShell spoke={spoke} />
     )
-  // The brand, the docs and AI access all come from the one bar in `App` now; a
-  // spoke puts its own identity up there through `SiteBarActions` and keeps only
-  // its disclosure and holdings in the page.
-  return shell
+  // Every corpus page opens with the same browse header (title, group, holdings,
+  // in-corpus search, sibling chips); the shell keeps its disclosure and holdings.
+  return <CorpusBrowse spoke={spoke}>{shell}</CorpusBrowse>
 }
 
 function NotFound({
