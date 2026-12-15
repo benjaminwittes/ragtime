@@ -20,3 +20,57 @@
   --hub-measure: 64rem; /* was max-w-5xl */
   --hub-gutter: 1.5rem; /* was px-6 */
 }
+
+/* The band: the deep-teal ground the home page's search sits on, and the site
+ * bar above it on the home page only (Mary Ford and Samara's home-page mock-up,
+ * 2026-12; the first of the gradual steps toward it, on the staging branch).
+ *
+ * Its five colours are the mock-up's own. They are declared here rather than in
+ * the design family because one page uses them; if a second surface takes the
+ * band, they belong upstream in `@lawfare/ragtime-design` as tokens.
+ */
+:root {
+  --rt-band: #0f4a50;
+  --rt-band-rule: #2a6168;
+  --rt-band-ink: #e6f2f1;
+  --rt-band-ink-soft: #a9cdca;
+  --rt-band-highlight: #f2b84b;
+}
+
+/* Full bleed without leaving the page's measure: the ground is a spread shadow
+ * clipped to the element's own height, so the content inside keeps the hub's
+ * gutter and the band still runs edge to edge. No wrapper, no negative margins,
+ * nothing for the results below to inherit. */
+.rt-band {
+  background: var(--rt-band);
+  box-shadow: 0 0 0 100vmax var(--rt-band);
+  clip-path: inset(0 -100vmax);
+  color: var(--rt-band-ink);
+}
+
+/* The site bar wearing the band. Its controls are written for paper — teal
+ * links, ink buttons, warm hairlines — so on the band they are recoloured here,
+ * from the outside, rather than each learning a second colour scheme. Sheets
+ * and menus they open are portalled out of the bar and keep their paper. */
+.site-bar-band {
+  background: var(--rt-band);
+  border-bottom: 3px solid var(--rt-band-rule);
+  color: var(--rt-band-ink);
+}
+.site-bar-band :is(a, button, span, h1) {
+  color: var(--rt-band-ink);
+}
+.site-bar-band :is(.text-lawfare-muted, .text-lawfare-text-secondary, .italic) {
+  color: var(--rt-band-ink-soft);
+}
+/* Only the controls that draw a border on paper draw one on the band; a ghost
+ * button stays borderless. Hover is a lift of the band, not the paper wash. */
+.site-bar-band .border-border {
+  border-color: var(--rt-band-rule);
+}
+.site-bar-band :is(.bg-background, button) {
+  background: transparent;
+}
+.site-bar-band button:hover {
+  background: rgb(255 255 255 / 0.1);
+}
