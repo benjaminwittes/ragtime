@@ -48,7 +48,16 @@ import { cn } from '@/lib/utils'
  * exactly the case a per-breakpoint constant would get wrong, and the case where being
  * wrong costs the reader a scrollbar on a screen that was supposed to be one screen.
  */
-export function SiteBar({ onExplorer, onAbout = false }: { onExplorer: boolean; onAbout?: boolean }) {
+export function SiteBar({
+  onExplorer,
+  onAbout = false,
+  band = false,
+}: {
+  onExplorer: boolean
+  onAbout?: boolean
+  /** On the home page the bar wears the band the search sits on (`hub/hub.css`). */
+  band?: boolean
+}) {
   const setSlot = useContext(SlotRefContext)
   const bar = useRef<HTMLElement>(null)
   const collections = useMyCollections()
@@ -91,7 +100,7 @@ export function SiteBar({ onExplorer, onAbout = false }: { onExplorer: boolean; 
     // `src/transitions.css`.
     <header
       ref={bar}
-      className="border-b border-lawfare-line bg-lawfare-paper"
+      className={band ? 'site-bar-band' : 'border-b border-lawfare-line bg-lawfare-paper'}
       style={{ viewTransitionName: 'site-bar' }}
     >
       {/* Wrapping, and tighter at phone width, because 390px is where this row runs out:
