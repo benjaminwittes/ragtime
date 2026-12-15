@@ -1,0 +1,1013 @@
+{
+  "repo": "ragtime",
+  "features": {
+    "search-across-corpora": {
+      "name": "Search every corpus at once",
+      "elemental": {
+        "step": "find",
+        "icon": "search",
+        "summary": "Type a phrase, a name or a citation and see the matching documents from every corpus, grouped by where they came from.",
+        "takes": "a phrase, name or citation",
+        "yields": "matching documents from each corpus, grouped by corpus, each linking to its page",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the home page's search box",
+            "state": "built",
+            "fact": "hub"
+          }
+        ]
+      },
+      "facts": {
+        "hub": {
+          "text": "the home page's box sends the phrase to the keyword search over every corpus",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/hub/HubKeywordSearch.tsx#regex:^export function HubKeywordSearch\\(",
+            "file:app/src/hub/HubKeywordSearch.tsx#regex:runHubKeyword\\(q, HUB_KEYWORD_CORPORA",
+            "file:packages/client/src/worker-client.ts#regex:workerUrl\\(\\)\\}/corpus/hub/keyword`"
+          ]
+        }
+      }
+    },
+    "closest-matches": {
+      "name": "Show the closest matches when nothing matches every word",
+      "elemental": {
+        "step": "find",
+        "icon": "search",
+        "summary": "When no document in a corpus holds every word you typed, shows the documents that come closest instead, and says so.",
+        "takes": "a phrase that found nothing in some corpora",
+        "yields": "the closest documents from those corpora, labelled as closest matches",
+        "composed_of": [
+          "search-across-corpora",
+          "search-by-meaning"
+        ],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the home page's results, and a corpus page's empty search",
+            "state": "built",
+            "fact": "fallback"
+          }
+        ]
+      },
+      "facts": {
+        "fallback": {
+          "text": "an empty keyword answer is followed by a hybrid search laid onto the empty corpora",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/hub/HubKeywordSearch.tsx#regex:setResponse\\(withHubFallbackFrom\\(first, second\\)\\)",
+            "file:app/src/spokes/components/FallbackResults.tsx#regex:<SemanticResultsList"
+          ]
+        }
+      }
+    },
+    "search-by-meaning": {
+      "name": "Search by meaning",
+      "elemental": {
+        "step": "find",
+        "icon": "search",
+        "summary": "Finds documents that match what you mean, not only your exact words.",
+        "takes": "a question or passage in plain words, and a corpus",
+        "yields": "documents ranked by closeness in meaning",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "a corpus page's results by meaning (commentary, state codes, closest matches)",
+            "state": "built",
+            "fact": "semantic"
+          }
+        ]
+      },
+      "facts": {
+        "semantic": {
+          "text": "corpus pages draw results ranked by meaning",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/spokes/components/SemanticResultsList.tsx#regex:^export function SemanticResultsList\\(",
+            "file:app/src/spokes/commentary/CommentarySpokeShell.tsx#regex:<SemanticResultsList"
+          ]
+        }
+      }
+    },
+    "filter-a-corpus": {
+      "name": "Search one corpus by its own fields",
+      "elemental": {
+        "step": "find",
+        "icon": "filter",
+        "summary": "Narrows one corpus by the fields it has, such as court, date, agency or title, with counts for each choice.",
+        "takes": "a corpus and choices on its fields",
+        "yields": "the documents that meet every choice, with counts for each field",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the filter form on each corpus page",
+            "state": "built",
+            "fact": "form"
+          }
+        ]
+      },
+      "facts": {
+        "form": {
+          "text": "each corpus page draws a filter form from its own fields",
+          "expect": "present",
+          "anchor": "file:app/src/spokes/components/FilterForm.tsx#regex:^export function FilterForm\\("
+        }
+      }
+    },
+    "find-similar-documents": {
+      "name": "Find documents like this one",
+      "elemental": {
+        "step": "find",
+        "icon": "search",
+        "summary": "From one document, finds others in the same corpus that read most like it.",
+        "takes": "one document",
+        "yields": "the documents in its corpus closest to it in meaning",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "More like this, on the commentary, Congress and EAC pages",
+            "state": "built",
+            "fact": "mlt"
+          }
+        ]
+      },
+      "facts": {
+        "mlt": {
+          "text": "three corpus pages draw the More like this view",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/spokes/more-like-this/MoreLikeThisView.tsx#regex:^export function MoreLikeThisView\\(",
+            "file:app/src/spokes/congress/CongressSpokeShell.tsx#regex:<MoreLikeThisView"
+          ]
+        }
+      }
+    },
+    "see-what-a-corpus-holds": {
+      "name": "See what each corpus holds",
+      "elemental": {
+        "step": "find",
+        "icon": "count",
+        "summary": "Shows each corpus with how many records it holds, so you can tell where to look before you search.",
+        "takes": "the list of corpora",
+        "yields": "each corpus with its headline count and a line on what it covers",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the corpora list on the home page",
+            "state": "built",
+            "fact": "ledger"
+          }
+        ]
+      },
+      "facts": {
+        "ledger": {
+          "text": "the home page lists each corpus with its headline count",
+          "expect": "present",
+          "anchor": "file:app/src/hub/Hub.tsx#regex:^function HoldingsSummary\\("
+        }
+      }
+    },
+    "browse-litigation-collections": {
+      "name": "Browse a litigation collection",
+      "elemental": {
+        "step": "find",
+        "icon": "collection",
+        "summary": "Opens a curated set of court cases on one subject, with the facts the editors recorded for each case.",
+        "takes": "a collection's name",
+        "yields": "its cases, with the attributes recorded for each",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "/collections and /collections/<slug>",
+            "state": "built",
+            "fact": "pages"
+          }
+        ]
+      },
+      "facts": {
+        "pages": {
+          "text": "the collections pages list the collections and one collection's cases",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/collections/CollectionsPage.tsx#regex:^export function CollectionsIndex\\(",
+            "file:app/src/collections/CollectionsPage.tsx#regex:^export function CollectionPage\\("
+          ]
+        }
+      }
+    },
+    "ask-a-corpus": {
+      "name": "Ask one corpus a question",
+      "elemental": {
+        "step": "find",
+        "icon": "ask-ai",
+        "summary": "Ask a question in plain words; RAGtime plans a search of one corpus, runs it, and writes an answer that cites the documents.",
+        "takes": "a question in plain words and a corpus",
+        "yields": "a written answer with citations to the documents it used",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the AI answer form on a corpus page",
+            "state": "built",
+            "fact": "form",
+            "note": "Uses AI: needs a key of your own, a prepaid balance or a Lawfare sign-in"
+          }
+        ]
+      },
+      "facts": {
+        "form": {
+          "text": "corpus pages offer the AI answer form",
+          "expect": "present",
+          "anchor": "file:app/src/spokes/components/ClaudeAmaForm.tsx#regex:^export function ClaudeAmaForm\\("
+        }
+      }
+    },
+    "ask-across-corpora": {
+      "name": "Ask every corpus a question",
+      "elemental": {
+        "step": "find",
+        "icon": "ask-ai",
+        "summary": "Ask one question and get an answer drawn from every corpus at once.",
+        "takes": "a question in plain words",
+        "yields": "a written answer drawn from several corpora, with citations",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the home page's old Ask mode",
+            "state": "unwired",
+            "fact": "component",
+            "note": "The component is still in the tree but no page renders it since 2026-10-27; the Explorer took its place"
+          }
+        ]
+      },
+      "facts": {
+        "component": {
+          "text": "the hub's Ask component exists but nothing renders it",
+          "expect": "present",
+          "anchor": "file:app/src/hub/HubAmaSearch.tsx#regex:^export function HubAmaSearch\\("
+        }
+      }
+    },
+    "explore-a-question": {
+      "name": "Work a question with the Explorer",
+      "elemental": {
+        "step": "find",
+        "icon": "ask-ai",
+        "summary": "A conversation that helps you shape a research question, proposes a plan, runs the searches and hands you into the corpora it used.",
+        "takes": "a question or topic in plain words",
+        "yields": "a researched answer with its sources, and links into each corpus searched",
+        "composed_of": [
+          "ask-across-corpora",
+          "open-a-document"
+        ],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "/explorer",
+            "state": "built",
+            "fact": "page",
+            "note": "Uses AI: needs a Lawfare-billed balance, an Anthropic key or the demo password"
+          }
+        ]
+      },
+      "facts": {
+        "page": {
+          "text": "the Explorer page holds the conversation and sends each turn to the worker",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/explorer/ExplorerPage.tsx#regex:^export function ExplorerPage\\(",
+            "file:packages/client/src/explorer.ts#regex:/explorer/turn"
+          ]
+        }
+      }
+    },
+    "open-a-document": {
+      "name": "Open a document",
+      "elemental": {
+        "step": "read",
+        "icon": "read",
+        "summary": "Opens a document's full record beside your results, with a link to its original source.",
+        "takes": "a result or a document link",
+        "yields": "the document's text and details, beside the results",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the detail panel on every corpus page, and /corpus/<slug>/<id>",
+            "state": "built",
+            "fact": "sheet"
+          }
+        ]
+      },
+      "facts": {
+        "sheet": {
+          "text": "a corpus link with a document id opens that document's panel on arrival",
+          "expect": "present",
+          "anchor": "file:app/src/lib/routing.ts#regex:^export function readDeepLink\\("
+        }
+      }
+    },
+    "read-a-case-docket": {
+      "name": "Read a case's docket",
+      "elemental": {
+        "step": "read",
+        "icon": "docket",
+        "summary": "Opens a court case with its docket entries and filings, in date order.",
+        "takes": "a case",
+        "yields": "the case's docket entries and the filings attached to them",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the case panel on the litigation pages",
+            "state": "built",
+            "fact": "sheet"
+          }
+        ]
+      },
+      "facts": {
+        "sheet": {
+          "text": "litigation pages open a case panel with its docket",
+          "expect": "present",
+          "anchor": "file:app/src/spokes/components/CaseDetailSheet.tsx#regex:^export function CaseDetailSheet\\("
+        }
+      }
+    },
+    "summarize-a-document": {
+      "name": "Summarize a document",
+      "elemental": {
+        "step": "read",
+        "icon": "ask-ai",
+        "summary": "Writes a short summary of one long document, such as an opinion, a section or an article, for you to check against the text.",
+        "takes": "one document",
+        "yields": "a short written summary of it",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "Summarize, in the document panel of the CFR, OLC, FRUS, presidential, Lawfare and commentary pages",
+            "state": "built",
+            "fact": "sheets",
+            "note": "Uses AI"
+          }
+        ]
+      },
+      "facts": {
+        "sheets": {
+          "text": "document panels call the worker's summarize routes",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/spokes/olc/OlcOpinionDetailSheet.tsx#regex:summarizeOlcOpinion\\(row\\.id",
+            "file:app/src/spokes/frus/FrusDocumentDetailSheet.tsx#regex:summarizeFrusDocument\\(row\\.id"
+          ]
+        }
+      }
+    },
+    "see-a-phrase-as-terrain": {
+      "name": "See one phrase across a collection as a landscape",
+      "elemental": {
+        "step": "read",
+        "icon": "graph",
+        "summary": "Draws how strongly one phrase shows up across a collection, as ground you can look over.",
+        "takes": "a collection and a phrase",
+        "yields": "a picture of where the phrase is strong and where it is absent",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "/terrain?c=<collection>&q=<phrase>",
+            "state": "built",
+            "fact": "page"
+          }
+        ]
+      },
+      "facts": {
+        "page": {
+          "text": "the terrain page draws one collection's answer to one phrase",
+          "expect": "present",
+          "anchor": "file:app/src/stage/TerrainPage.tsx#regex:^export function TerrainPage\\("
+        }
+      }
+    },
+    "screen-cases-by-criterion": {
+      "name": "Keep only the cases that meet a test",
+      "elemental": {
+        "step": "review",
+        "icon": "check",
+        "summary": "Reads each case's docket against a test you write, such as who sued whom, and keeps or drops each case with a reason.",
+        "takes": "a list of cases and a test in plain words",
+        "yields": "each case kept or dropped, with the reason",
+        "composed_of": [
+          "read-a-case-docket"
+        ],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the read-each-case mode on the litigation pages",
+            "state": "built",
+            "fact": "form",
+            "note": "Uses AI with your own key"
+          }
+        ]
+      },
+      "facts": {
+        "form": {
+          "text": "the litigation page offers the read-each-case form",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/spokes/components/ClaudeReadForm.tsx#regex:^export function ClaudeReadForm\\(",
+            "file:app/src/spokes/SpokeShell.tsx#regex:<ClaudeReadForm"
+          ]
+        }
+      }
+    },
+    "analyze-results": {
+      "name": "Analyze a set of cases",
+      "elemental": {
+        "step": "claim",
+        "icon": "rank",
+        "summary": "Writes an analysis across the cases you found, and can rank, score or label each one.",
+        "takes": "a set of cases and an analytical question",
+        "yields": "a written analysis, with a rank, score or label for each case",
+        "composed_of": [
+          "read-a-case-docket"
+        ],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the analysis mode on the litigation pages",
+            "state": "built",
+            "fact": "form",
+            "note": "Uses AI"
+          }
+        ]
+      },
+      "facts": {
+        "form": {
+          "text": "the litigation page offers the analysis form",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/spokes/components/ClaudeAnalysisForm.tsx#regex:^export function ClaudeAnalysisForm\\(",
+            "file:app/src/spokes/SpokeShell.tsx#regex:<ClaudeAnalysisForm"
+          ]
+        }
+      }
+    },
+    "keep-my-collection": {
+      "name": "Keep documents in my own collection",
+      "elemental": {
+        "step": "organize",
+        "icon": "collection",
+        "summary": "Saves a document to a collection of your own, which you can open again later.",
+        "takes": "a document and one of your collections",
+        "yields": "the document in that collection",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "Save to collection, and /my/collections",
+            "state": "built",
+            "fact": "save",
+            "note": "Only for a signed-in reader, and only where the worker serves collections"
+          }
+        ]
+      },
+      "facts": {
+        "save": {
+          "text": "documents can be saved to the reader's own collections, which have their own pages",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/my-collections/SaveToCollection.tsx#regex:^export function SaveToCollection\\(",
+            "file:app/src/my-collections/MyCollectionsPage.tsx#regex:^export function MyCollectionsIndex\\("
+          ]
+        }
+      }
+    },
+    "export-results-csv": {
+      "name": "Download results as a spreadsheet",
+      "elemental": {
+        "step": "share",
+        "icon": "export",
+        "summary": "Downloads the results on a corpus page as a CSV file you can open in a spreadsheet.",
+        "takes": "the results on a corpus page",
+        "yields": "a CSV file, one row per result",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the export bar under a corpus page's results",
+            "state": "built",
+            "fact": "bar"
+          }
+        ]
+      },
+      "facts": {
+        "bar": {
+          "text": "corpus pages draw an export bar that writes a CSV",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/spokes/components/ExportBar.tsx#regex:^export function ExportBar\\(",
+            "file:app/src/lib/export-csv.ts#regex:^export function downloadCsv"
+          ]
+        }
+      }
+    },
+    "export-analysis-pdf": {
+      "name": "Download an analysis as a PDF",
+      "elemental": {
+        "step": "share",
+        "icon": "export",
+        "summary": "Downloads a written answer or analysis, with its citations, as a PDF.",
+        "takes": "a written answer or analysis on a corpus page",
+        "yields": "a PDF file",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the PDF button beside an answer or analysis",
+            "state": "built",
+            "fact": "pdf"
+          }
+        ]
+      },
+      "facts": {
+        "pdf": {
+          "text": "corpus pages write an answer or analysis to a PDF",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/lib/export-pdf.tsx#regex:^export function downloadNarrativePdf\\(",
+            "file:app/src/spokes/SpokeShell.tsx#regex:downloadNarrativePdf\\(\\{"
+          ]
+        }
+      }
+    },
+    "share-a-link": {
+      "name": "Share a link to a search or a document",
+      "elemental": {
+        "step": "share",
+        "icon": "cite",
+        "summary": "Every corpus page and document has an address that opens the same view for whoever you send it to.",
+        "takes": "a corpus page, a search or a document",
+        "yields": "a link that opens it for someone else",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the browser address on every corpus page and document",
+            "state": "built",
+            "fact": "links"
+          }
+        ]
+      },
+      "facts": {
+        "links": {
+          "text": "one module writes and reads every corpus and document link",
+          "expect": "present",
+          "anchor": "file:packages/client/src/links.ts#regex:^export const links = \\{"
+        }
+      }
+    },
+    "present-to-an-audience": {
+      "name": "Present to an audience",
+      "elemental": {
+        "step": "share",
+        "icon": "view",
+        "summary": "A presenter drives what an audience sees, live: slides, or RAGtime itself, shown on the audience's own screens.",
+        "takes": "a presenter's passphrase and what they choose to show",
+        "yields": "the same view, live, on every audience screen",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "/present for the presenter, /stage for the audience",
+            "state": "built",
+            "fact": "pages",
+            "note": "The presenter's console opens only with the kit's passphrase"
+          }
+        ]
+      },
+      "facts": {
+        "pages": {
+          "text": "the presenter's console drives the audience stage",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/stage/PresentPage.tsx#regex:^export function PresentPage\\(",
+            "file:app/src/stage/StagePage.tsx#regex:^export function StagePage\\("
+          ]
+        }
+      }
+    },
+    "set-ai-access": {
+      "name": "Choose how to pay for AI features",
+      "elemental": {
+        "step": "set-up",
+        "icon": "settings",
+        "summary": "Use a key of your own, or buy a prepaid balance, so that RAGtime's AI answers can run.",
+        "takes": "a provider key, or a prepaid amount",
+        "yields": "AI features switched on for you, with your balance shown",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "AI access, in the site bar",
+            "state": "built",
+            "fact": "sheet"
+          }
+        ]
+      },
+      "facts": {
+        "sheet": {
+          "text": "the site bar's AI access sheet sets a key or buys a prepaid block",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/llm/AccessSettings.tsx#regex:^export function AccessSettings\\(",
+            "file:app/src/auth/TopupDialog.tsx#regex:^export function TopupDialog\\("
+          ]
+        }
+      }
+    },
+    "take-the-tour": {
+      "name": "Take the tour",
+      "elemental": {
+        "step": "set-up",
+        "icon": "tour",
+        "summary": "A short guided walk that points at each control on the page in turn.",
+        "takes": "a first visit, or a press of Take the tour",
+        "yields": "each control pointed out and explained, one at a time",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "Take the tour, on the home page",
+            "state": "built",
+            "fact": "tour"
+          }
+        ]
+      },
+      "facts": {
+        "tour": {
+          "text": "the tour is mounted beside every route",
+          "expect": "present",
+          "anchor": "file:app/src/tour/Tour.tsx#regex:^export function Tour\\("
+        }
+      }
+    },
+    "read-the-guide": {
+      "name": "Read how RAGtime works",
+      "elemental": {
+        "step": "set-up",
+        "icon": "guidance",
+        "summary": "Short guides on searching, what each corpus holds, what AI costs and how to check what you see.",
+        "takes": "a question about how to use RAGtime",
+        "yields": "the guide that answers it",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the ? docs panel, and What is RAGtime?",
+            "state": "built",
+            "fact": "docs"
+          }
+        ]
+      },
+      "facts": {
+        "docs": {
+          "text": "the docs panel and the About page draw the guides",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/docs/DocsOverlay.tsx#regex:^export function DocsOverlay\\(",
+            "file:app/src/docs/AboutPage.tsx#regex:^export function AboutPage\\("
+          ]
+        }
+      }
+    },
+    "send-feedback": {
+      "name": "Tell the team about a problem",
+      "elemental": {
+        "step": "set-up",
+        "icon": "message",
+        "summary": "Send a note about what the page showed, so the team can fix it or answer you.",
+        "takes": "a note and what the page showed",
+        "yields": "a report the team reads and answers",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "Feedback, in the corner of every page",
+            "state": "built",
+            "fact": "panel"
+          }
+        ]
+      },
+      "facts": {
+        "panel": {
+          "text": "the feedback panel posts a report to the worker",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/feedback/Feedback.tsx#regex:^export function Feedback\\(",
+            "file:app/src/feedback/config.ts#regex:/problem-reports"
+          ]
+        }
+      }
+    },
+    "connect-an-agent": {
+      "name": "Connect your own AI assistant to RAGtime",
+      "elemental": {
+        "step": "agents",
+        "icon": "permission",
+        "summary": "Lets an assistant such as Claude search and read RAGtime for you, after you sign in and approve it.",
+        "takes": "an assistant asking to connect, and your approval",
+        "yields": "the assistant able to use RAGtime's search and reading tools as you",
+        "composed_of": [],
+        "origin": {
+          "kind": "census"
+        },
+        "term": {
+          "status": "settled"
+        },
+        "affordances": [
+          {
+            "surface": "web",
+            "where": "the consent page an assistant sends you to",
+            "state": "built",
+            "fact": "consent",
+            "note": "Only the person can approve; the assistant then acts as their stand-in"
+          }
+        ]
+      },
+      "facts": {
+        "consent": {
+          "text": "the app serves the consent page for a connecting assistant",
+          "expect": "present",
+          "anchor": "file:app/src/auth/OAuthConsent.tsx#regex:^export function OAuthConsent\\("
+        }
+      }
+    },
+    "save-to-recordbench-button": {
+      "name": "Save to Recordbench, from RAGtime",
+      "affords": [
+        {
+          "elemental": "recordbench:save-from-ragtime",
+          "surface": "web",
+          "where": "the save link beside results in Search and the Explorer",
+          "state": "built",
+          "fact": "button"
+        }
+      ],
+      "facts": {
+        "button": {
+          "text": "Search and the Explorer draw a save link that hands the chosen refs to the bench",
+          "expect": "present",
+          "anchors": [
+            "file:app/src/components/SaveToRecordbench.tsx#regex:^export function SaveToRecordbench\\(",
+            "file:app/src/hub/HubKeywordSearch.tsx#regex:<SaveToRecordbench"
+          ]
+        }
+      }
+    }
+  },
+  "apps": {
+    "the-hub": {
+      "name": "The home page",
+      "icon": "search",
+      "purpose": "Search every corpus at once and see what each one holds, from one box",
+      "audience": "anyone starting research in RAGtime, signed in or not",
+      "origin": {
+        "kind": "census"
+      },
+      "composed_of": [
+        "search-across-corpora",
+        "closest-matches",
+        "see-what-a-corpus-holds",
+        "recordbench:save-from-ragtime",
+        "take-the-tour",
+        "read-the-guide"
+      ]
+    },
+    "a-corpus-workspace": {
+      "name": "A corpus page",
+      "icon": "filter",
+      "purpose": "Work inside one corpus: filter it by its own fields, search it, read and summarize documents, ask it questions, and export what you find",
+      "audience": "a researcher who knows which corpus holds the answer",
+      "origin": {
+        "kind": "census"
+      },
+      "composed_of": [
+        "filter-a-corpus",
+        "search-by-meaning",
+        "closest-matches",
+        "find-similar-documents",
+        "open-a-document",
+        "summarize-a-document",
+        "ask-a-corpus",
+        "export-results-csv",
+        "export-analysis-pdf",
+        "share-a-link",
+        "keep-my-collection"
+      ]
+    },
+    "the-explorer": {
+      "name": "The Explorer",
+      "icon": "ask-ai",
+      "purpose": "Turn a question in plain words into a researched answer, then hand off into the corpora it used",
+      "audience": "a researcher who does not yet know which corpus holds the answer",
+      "origin": {
+        "kind": "census"
+      },
+      "composed_of": [
+        "explore-a-question",
+        "open-a-document",
+        "recordbench:save-from-ragtime",
+        "keep-my-collection"
+      ]
+    },
+    "litigation-collections": {
+      "name": "Litigation collections",
+      "icon": "case",
+      "purpose": "Study a curated set of court cases: read their dockets, screen them by a test, and analyze them together",
+      "audience": "a researcher following one line of litigation",
+      "origin": {
+        "kind": "census"
+      },
+      "composed_of": [
+        "browse-litigation-collections",
+        "read-a-case-docket",
+        "screen-cases-by-criterion",
+        "analyze-results",
+        "export-results-csv",
+        "export-analysis-pdf"
+      ]
+    },
+    "presenting": {
+      "name": "Presenting RAGtime",
+      "icon": "view",
+      "purpose": "Show RAGtime and its findings to a room, live, on everyone's own screen",
+      "audience": "a presenter and their audience",
+      "origin": {
+        "kind": "census"
+      },
+      "composed_of": [
+        "present-to-an-audience",
+        "see-a-phrase-as-terrain"
+      ]
+    }
+  }
+}
