@@ -1,8 +1,8 @@
-import { useState } from 'react'
 import { toHref } from '@/lib/routing'
 import { spokeGroups } from '@/spokes/registry'
-import { type CorpusSlug, type CorpusSpoke } from '@lawfare/ragtime-client'
+import { type CorpusSpoke } from '@lawfare/ragtime-client'
 import { HoldingsSummary } from './HoldingsSummary'
+import { workspaceHref } from '@/workspace/model'
 import { HoldingsSection } from './HoldingsSection'
 import { HubKeywordSearch } from './HubKeywordSearch'
 
@@ -43,16 +43,13 @@ import { HubKeywordSearch } from './HubKeywordSearch'
 const CORPORA_ID = 'corpora'
 
 export function Hub({ onNavigate }: { onNavigate: (path: string) => void }) {
-  const [preset, setPreset] = useState<{ q: string; corpora: CorpusSlug[]; nonce: number } | null>(
-    null,
-  )
   return (
     // `data-tune` marks the hub as a tunable surface: `hub.css` declares the
     // three properties the utilities below read, and the panel treats this
     // attribute being in the DOM as "the hub is what you are looking at".
     <main data-tune="hub" className="min-h-screen bg-lawfare-paper text-foreground">
       <div className="mx-auto max-w-[var(--hub-measure)] px-[var(--hub-gutter)]">
-        <HubKeywordSearch onNavigate={onNavigate} preset={preset} />
+        <HubKeywordSearch onNavigate={onNavigate} />
       </div>
       {/* Below the band, the mock-up's white section (2026-12, staging): one line
           on what RAGtime holds, sample searches that run for real, and Lawfare
@@ -60,7 +57,7 @@ export function Hub({ onNavigate }: { onNavigate: (path: string) => void }) {
           (`SpokeGrid`, kept below) now lives in the box's Filter and the
           collection pages. */}
       <HoldingsSection
-        onSample={(q, corpora) => setPreset({ q, corpora, nonce: Date.now() })}
+        onSample={(q, corpora) => onNavigate(workspaceHref(q, corpora))}
       />
     </main>
   )

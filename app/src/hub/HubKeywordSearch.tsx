@@ -23,6 +23,7 @@ import { useTick } from './tune'
 import { fanCount, hubFan } from './fan'
 import { HoldingsFilter } from './HoldingsFilter'
 import { filterLabel } from './filter-label'
+import { workspaceHref } from '@/workspace/model'
 import { SaveToRecordbench } from '@/components/SaveToRecordbench'
 import {
   FALLBACK_NOTICE,
@@ -203,8 +204,13 @@ export function HubKeywordSearch({
     }
   }
 
+  // A search from the home page opens the workspace (mock-up screen 2, 2026-12,
+  // staging) with the words and the Filter's holdings. `runSearch` still answers
+  // a sample in place when a caller passes `preset`.
   function submit() {
-    void runSearch()
+    const q = query.trim()
+    if (!q) return
+    onNavigate(workspaceHref(q, [...selected]))
   }
 
   // A sample search below the band: put its words in the box and its holdings in
