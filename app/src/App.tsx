@@ -230,13 +230,7 @@ function App() {
         {/* The stage has no bar of its own. It is a seat in an audience, not a page of
             the site: a slide fills it edge to edge, and when the presenter shows the app
             the bar a reader sees is the presenter's, arriving with the rest of the page. */}
-        {route.kind !== 'stage' && (
-          <SiteBar
-            onExplorer={onExplorer}
-            onAbout={route.kind === 'about'}
-            band={route.kind === 'hub'}
-          />
-        )}
+        {route.kind !== 'stage' && <SiteBar onExplorer={onExplorer} onAbout={route.kind === 'about'} />}
         {surface}
       </div>
       <CheckoutReturnGate />

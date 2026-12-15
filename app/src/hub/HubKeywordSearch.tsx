@@ -229,10 +229,7 @@ export function HubKeywordSearch({
         !answered && 'min-h-[calc(100dvh-var(--site-bar-h))]',
       )}
     >
-      {/* The band (`hub.css`): the deep-teal ground of the home-page mock-up, under
-          the title, the box and the two ways in, and nothing else — the foot line and
-          any results below stay on paper, where they are read. */}
-      <div className={cn('rt-band flex flex-col justify-center py-10 sm:py-14', !answered && 'flex-1')}>
+      <div className={cn('flex flex-col justify-center py-8', !answered && 'flex-1')}>
         <SurfaceIntro
           level={1}
           className="text-center"
@@ -255,7 +252,7 @@ export function HubKeywordSearch({
           // is also what lets it re-centre and re-wrap while nobody can see it.
           // Search's sentence. The Explorer's (`titles.explorer`) went with the
           // tabs that chose between them (UI/UX live doc, 2026-10-27).
-          heading={<BandTitle sentence={tick.set.titles.search} />}
+          heading={tick.set.titles.search}
           // 3.25rem from `sm`, where the longest of the twenty-four sentences is
           // 889px against 976px of measure and every one of them holds a single
           // line; 2.2rem below it, which is the size at which none of them takes
@@ -266,7 +263,7 @@ export function HubKeywordSearch({
           // was written, twenty-four once each corpus got a second sentence for
           // Search mode, and the widest is still the same litigation "Ask" line,
           // so the cap did not move.
-          headingClassName="mx-auto max-w-5xl font-serif text-[2.2rem] font-medium leading-[1.12] tracking-tight text-balance text-white sm:text-[3.25rem]"
+          headingClassName="mx-auto max-w-5xl font-serif text-[2.2rem] font-medium leading-[1.12] tracking-tight text-balance text-foreground sm:text-[3.25rem]"
           // The site speaking for itself, in Ben Wittes's words (2026-09-30), where one
           // line used to name the four groups below. It is a paragraph rather than a
           // line, so it takes a wider measure than that line had and a size down at
@@ -279,7 +276,7 @@ export function HubKeywordSearch({
           // than read from the worker. It is an order of magnitude and not a count —
           // the book catalogue alone is past ten million — but it is still a claim
           // nothing re-checks, so it is worth a look whenever a large corpus leaves.
-          ledeClassName="mx-auto mt-4 max-w-2xl font-serif text-base italic leading-snug text-[var(--rt-band-ink-soft)] text-pretty sm:text-lg sm:leading-normal"
+          ledeClassName="mx-auto mt-4 max-w-2xl font-serif text-base italic leading-snug text-lawfare-text-secondary text-pretty sm:text-lg sm:leading-normal"
           lede={
             <>
               I am RAGtime. I have tens of millions of records. I can help you look broadly. I
@@ -329,7 +326,7 @@ export function HubKeywordSearch({
               maxLength={200}
               ariaLabel="Cross-corpus search"
               fieldClassName={cn(
-                'block w-full rounded-[var(--ask-radius)] border-[length:var(--ask-border-width)] border-transparent bg-card py-[var(--ask-pad-y)] pl-[var(--ask-pad-x)] pr-14 font-serif text-[length:var(--ask-font-size)] leading-7 text-foreground shadow-sm',
+                'block w-full rounded-[var(--ask-radius)] border-[length:var(--ask-border-width)] border-primary bg-card py-[var(--ask-pad-y)] pl-[var(--ask-pad-x)] pr-14 font-serif text-[length:var(--ask-font-size)] leading-7 text-foreground shadow-sm',
                 'placeholder:text-lawfare-muted focus:outline-none focus:ring-2 focus:ring-primary/30',
                 loading && 'cursor-not-allowed opacity-60',
               )}
@@ -393,7 +390,7 @@ export function HubKeywordSearch({
               there and only its ink changes. */}
           <p
             className={cn(
-              'mx-auto mt-2 max-w-3xl px-1 font-mono text-[11px] text-[var(--rt-band-ink-soft)] transition-opacity duration-150',
+              'mx-auto mt-2 max-w-3xl px-1 font-mono text-[11px] text-lawfare-muted transition-opacity duration-150',
               query === '' ? 'opacity-0 group-focus-within:opacity-100' : 'opacity-0',
             )}
           >
@@ -420,7 +417,7 @@ export function HubKeywordSearch({
             <button
               type="button"
               onClick={() => docs.open('getting-started')}
-              className="text-[var(--rt-band-ink)] underline-offset-2 hover:underline"
+              className="text-primary underline-offset-2 hover:underline"
             >
               Start here →
             </button>
@@ -428,14 +425,14 @@ export function HubKeywordSearch({
                 the tour points at this page's own controls in turn (`tour/Tour.tsx`).
                 On the same line as the link it sits beside, so it costs the first
                 screen no height — the box above does not move for it. */}
-            <span aria-hidden="true" className="mx-2 text-[var(--rt-band-ink-soft)]">
+            <span aria-hidden="true" className="mx-2 text-lawfare-muted">
               ·
             </span>
             <button
               type="button"
               onClick={startTour}
               data-tour="start"
-              className="text-[var(--rt-band-ink)] underline-offset-2 hover:underline"
+              className="text-primary underline-offset-2 hover:underline"
             >
               {TOUR.start}
             </button>
@@ -480,7 +477,7 @@ export function HubKeywordSearch({
           when the hero collapses: by then the thing below the box is the answer,
           and pointing past it would be pointing away from it. */}
       {!answered && (
-        <div className="pb-8 pt-4 text-center">
+        <div className="pb-8 text-center">
           <button
             type="button"
             onClick={() => {
@@ -950,30 +947,4 @@ function shortLabel(slug: CorpusSlug): string {
 /** Longer label for the routing/handoff chips. Derived from the Worker registry. */
 function longLabel(slug: CorpusSlug): string {
   return corpusLongLabel(slug)
-}
-
-/**
- * The rotating title, with its two variable parts in the band's highlight.
- *
- * Every Search sentence in `samples.ts` reads "Search [the] <where> for <what>." — the
- * mock-up picks out the where and the what in gold, so the reader sees which two
- * words change as the title turns. A sentence that does not split that way is
- * shown whole, in the title's own white, rather than highlighted wrongly.
- *
- * The spans are inside the one `h1` and carry no role, so the heading is still
- * read as one sentence; what crosses between corpora is still the whole line's
- * opacity.
- */
-function BandTitle({ sentence }: { sentence: string }) {
-  const m = /^Search (the )?(.+?) for (.+?)([.?!])$/.exec(sentence)
-  if (!m) return <>{sentence}</>
-  const [, article = '', where, what, stop] = m
-  return (
-    <>
-      Search {article}
-      <span className="text-[var(--rt-band-highlight)]">{where}</span> for{' '}
-      <span className="text-[var(--rt-band-highlight)]">{what}</span>
-      {stop}
-    </>
-  )
 }
