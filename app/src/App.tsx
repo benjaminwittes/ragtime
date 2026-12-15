@@ -37,6 +37,8 @@ import { StageDock } from '@/stage/StageDock'
 import { StagePage } from '@/stage/StagePage'
 import { TerrainPage } from '@/stage/TerrainPage'
 import { Tour } from '@/tour/Tour'
+import { WorkspacePage } from '@/workspace/WorkspacePage'
+import { WORKSPACE_PATH } from '@/workspace/model'
 import { type CorpusSlug, type CorpusSpoke, links } from '@lawfare/ragtime-client'
 
 /**
@@ -64,6 +66,9 @@ import { type CorpusSlug, type CorpusSpoke, links } from '@lawfare/ragtime-clien
  *                                  passphrase; it drives `/stage`
  *   `/terrain`                   → one collection's answer to one phrase, drawn
  *                                  as ground (`?c=<collection>&q=<phrase>`)
+ *   `/workspace`                 → "Inside a workspace": one search over the hub's
+ *                                  keyword fan in three panes (`?q=`, optional
+ *                                  `?corpora=a,b`; `src/workspace/`)
  *   `/corpus/<slug>`             → full `SpokeShell`
  *   `/corpus/<slug>/<id>`        → the same shell, which opens that
  *                                  document's detail sheet on mount (the
@@ -98,6 +103,7 @@ type Route =
   | { kind: 'stage' }
   | { kind: 'present' }
   | { kind: 'terrain' }
+  | { kind: 'workspace' }
   | { kind: 'privacy' }
   | { kind: 'terms' }
   | { kind: 'spoke'; slug: CorpusSlug }
@@ -127,6 +133,7 @@ function parseRoute(pathname: string): Route {
   if (pathname === '/stage' || pathname === '/stage/') return { kind: 'stage' }
   if (pathname === '/present' || pathname === '/present/') return { kind: 'present' }
   if (pathname === '/terrain' || pathname === '/terrain/') return { kind: 'terrain' }
+  if (pathname === WORKSPACE_PATH || pathname === WORKSPACE_PATH + '/') return { kind: 'workspace' }
   const link = links.parse(pathname)
   if (link) {
     // `/corpus/<slug>` and `/corpus/<slug>/<id>` both mount the spoke; the
@@ -203,6 +210,8 @@ function App() {
       ? <PresentPage />
       : route.kind === 'terrain'
       ? <TerrainPage />
+      : route.kind === 'workspace'
+      ? <WorkspacePage />
       : route.kind === 'spoke'
       ? (() => {
           const spoke = getSpokeBySlug(route.slug)
