@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { CheckoutReturnGate } from '@/auth/CheckoutReturnGate'
 import { Owl } from '@/components/Owl'
 import { SiteBar, SiteBarSlotProvider } from '@/components/SiteBar'
+import { SiteFooter } from '@/components/SiteFooter'
 import { Hub } from '@/hub/Hub'
 import { PrivacyPolicy } from '@/legal/PrivacyPolicy'
 import { TermsOfService } from '@/legal/TermsOfService'
 import { SpokeShell } from '@/spokes/SpokeShell'
+import { CorpusBrowse } from '@/spokes/components/CorpusBrowse'
 import { BooksSpokeShell } from '@/spokes/books/BooksSpokeShell'
 import { CfrSpokeShell } from '@/spokes/cfr/CfrSpokeShell'
 import { CommentarySpokeShell } from '@/spokes/commentary/CommentarySpokeShell'
@@ -36,6 +38,8 @@ import { StageDock } from '@/stage/StageDock'
 import { StagePage } from '@/stage/StagePage'
 import { TerrainPage } from '@/stage/TerrainPage'
 import { Tour } from '@/tour/Tour'
+import { WorkspacePage } from '@/workspace/WorkspacePage'
+import { WORKSPACE_PATH } from '@/workspace/model'
 import { type CorpusSlug, type CorpusSpoke, links } from '@lawfare/ragtime-client'
 
 /**
@@ -63,6 +67,9 @@ import { type CorpusSlug, type CorpusSpoke, links } from '@lawfare/ragtime-clien
  *                                  passphrase; it drives `/stage`
  *   `/terrain`                   → one collection's answer to one phrase, drawn
  *                                  as ground (`?c=<collection>&q=<phrase>`)
+ *   `/workspace`                 → "Inside a workspace": one search over the hub's
+ *                                  keyword fan in three panes (`?q=`, optional
+ *                                  `?corpora=a,b`; `src/workspace/`)
  *   `/corpus/<slug>`             → full `SpokeShell`
  *   `/corpus/<slug>/<id>`        → the same shell, which opens that
  *                                  document's detail sheet on mount (the
@@ -97,6 +104,7 @@ type Route =
   | { kind: 'stage' }
   | { kind: 'present' }
   | { kind: 'terrain' }
+  | { kind: 'workspace' }
   | { kind: 'privacy' }
   | { kind: 'terms' }
   | { kind: 'spoke'; slug: CorpusSlug }
@@ -126,6 +134,7 @@ function parseRoute(pathname: string): Route {
   if (pathname === '/stage' || pathname === '/stage/') return { kind: 'stage' }
   if (pathname === '/present' || pathname === '/present/') return { kind: 'present' }
   if (pathname === '/terrain' || pathname === '/terrain/') return { kind: 'terrain' }
+  if (pathname === WORKSPACE_PATH || pathname === WORKSPACE_PATH + '/') return { kind: 'workspace' }
   const link = links.parse(pathname)
   if (link) {
     // `/corpus/<slug>` and `/corpus/<slug>/<id>` both mount the spoke; the
@@ -202,6 +211,8 @@ function App() {
       ? <PresentPage />
       : route.kind === 'terrain'
       ? <TerrainPage />
+      : route.kind === 'workspace'
+      ? <WorkspacePage />
       : route.kind === 'spoke'
       ? (() => {
           const spoke = getSpokeBySlug(route.slug)
@@ -238,6 +249,9 @@ function App() {
           />
         )}
         {surface}
+        {/* The mock-up's footer (2026-12, staging) closes every scrolling page; the
+            Explorer is a fixed column and the stage is a seat, so neither takes it. */}
+        {!onExplorer && route.kind !== 'stage' && <SiteFooter />}
       </div>
       <CheckoutReturnGate />
       {/* Beside the route for the same reason the bar is above it: the tour crosses
@@ -288,10 +302,9 @@ function spokeShell(spoke: CorpusSpoke) {
     ) : (
       <SpokeShell spoke={spoke} />
     )
-  // The brand, the docs and AI access all come from the one bar in `App` now; a
-  // spoke puts its own identity up there through `SiteBarActions` and keeps only
-  // its disclosure and holdings in the page.
-  return shell
+  // Every corpus page opens with the same browse header (title, group, holdings,
+  // in-corpus search, sibling chips); the shell keeps its disclosure and holdings.
+  return <CorpusBrowse spoke={spoke}>{shell}</CorpusBrowse>
 }
 
 function NotFound({

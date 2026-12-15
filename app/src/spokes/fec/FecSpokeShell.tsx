@@ -14,8 +14,6 @@ import { readCarryoverQuery } from '@/lib/routing'
 import { useOpenDeepLinkedDocument } from '@/lib/use-deep-link'
 import { useAuth } from '@/lib/use-auth'
 import { newInteractionId, postUsageLog } from '@/lib/usage-log'
-import { BackToHubLink } from '../components/BackToHubLink'
-import { SpokeIdentity } from '../components/SpokeIdentity'
 import { FEC_CYCLE_NOTE, FEC_SLUG, fieldsForKind, idCountLabel } from './fec-format'
 import { type FecOpenTarget } from './FecFigures'
 import { FecFilterForm } from './FecFilterForm'
@@ -173,8 +171,6 @@ export function FecSpokeShell({ spoke }: { spoke: CorpusSpoke }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <section className="border-b border-border bg-card px-6 py-5">
-        <SpokeIdentity spoke={spoke} />
-        <BackToHubLink className="mb-3" />
         <p className="max-w-3xl text-sm text-muted-foreground">{spoke.plainEnglishDisclosure}</p>
         <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
           <HoldingTile
