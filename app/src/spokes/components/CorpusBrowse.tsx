@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CORPORA, type CorpusHoldings, type CorpusSpoke } from '@lawfare/ragtime-client'
 
+import { workspaceHref } from '@/workspace/model'
 import { AppLink } from '@/components/AppLink'
 import { getHoldingsCached, readHoldingsSnapshot } from '@/lib/holdings-cache'
 import { navigateTo, readCarryoverQuery } from '@/lib/routing'
@@ -127,7 +128,8 @@ function CorpusBrowseHeader({
 
       {group && group.spokes.length > 1 && (
         <div className="cb-chips">
-          <AppLink to={`/#${groupAnchor(group.heading)}`} className="cb-chip">
+          {/* The whole group, as a workspace scoped to its corpora: type once, search them all. */}
+          <AppLink to={workspaceHref('', group.spokes.map((s) => s.slug))} className="cb-chip">
             {allLabel(group.heading)}
           </AppLink>
           {group.spokes.map((s) => (
@@ -146,9 +148,6 @@ function CorpusBrowseHeader({
   )
 }
 
-function groupAnchor(heading: string): string {
-  return 'group-' + heading.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-}
 
 /** "Agencies ▾": a popover of the groups; picking one opens its first corpus. */
 function GroupSwitcher({ current }: { current: string }) {
