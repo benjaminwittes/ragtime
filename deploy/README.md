@@ -125,8 +125,8 @@ most recent releases are kept.
 A second site on the same box: `staging.ragtime.lawfaremedia.org`, serving the
 `staging` branch built against the staging Worker (`ragtimeproxy-staging`,
 ragtime-worker `DEPLOY.md` → *Staging*). It is where a new look or feature is
-shown before it is merged to `main`. It sits behind basic auth and sends
-`X-Robots-Tag: noindex`.
+shown before it is merged to `main`. It sits behind the Google sign-in gate
+(below) and sends `X-Robots-Tag: noindex`.
 
 Two things it is not. **It is not a second accounts database:** the app's
 sign-in default is the accounts project, and the staging Worker verifies tokens
@@ -145,13 +145,11 @@ drift between them.
 # 2. On the box: the release tree, owned by the deploy account.
 install -d -o deploy -g deploy /srv/ragtime-staging /srv/ragtime-staging/releases
 
-# 3. On the box: the password hash, and the four variables.
-caddy hash-password            # prompts; paste the output below
+# 3. On the box: the two variables. The gate (next section) must be installed
+#    before the reload in step 4, or every staging request is a 502.
 cat >>/etc/default/caddy <<'VARS'
 STAGING_HOST=staging.ragtime.lawfaremedia.org
 STAGING_API_ORIGIN=https://ragtimeproxy-staging.lawfare-media.workers.dev
-STAGING_USER=ragtime
-STAGING_PASSWORD_HASH=<the hash>
 VARS
 
 # 4. On the box: both Caddy files from this repo, validated, then reloaded.
@@ -161,12 +159,6 @@ set -a; . /etc/default/caddy; set +a
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 systemctl reload caddy
 ```
-
-A bcrypt hash contains `$`. Caddy reads `/etc/default/caddy` through systemd's
-`EnvironmentFile`, which takes the value literally, so write it unquoted and
-unescaped there. The `set -a` line above sources the same file through a shell,
-which does expand `$`; if `validate` complains about the hash, export
-`STAGING_PASSWORD_HASH` by hand in single quotes before validating.
 
 5. In the repository: `gh variable set STAGING_HOST --body staging.ragtime.lawfaremedia.org`,
    then `gh variable set STAGING_DEPLOY_ENABLED --body true`. Push to `staging`
@@ -179,6 +171,49 @@ Without `/etc/caddy/staging.caddy` installed, the production `Caddyfile` loads
 alone: the import at its end is a glob, and a glob that matches nothing is a
 warning, not an error. To take staging down, delete that file, reload Caddy and
 delete the DNS record.
+
+### The Google sign-in gate
+
+Staging and the playground (a second site on this box, configured from its own
+repository) sit behind Google sign-in. Anyone with a `@lawfaremedia.org` Google
+account gets in. So does any address listed, one per line, in
+`/etc/oauth2-proxy/emails.txt` on the box. That file is kept out of this
+repository because it names people. Edits take effect without a restart.
+
+It is [oauth2-proxy](https://oauth2-proxy.github.io/oauth2-proxy/) on
+`127.0.0.1:4180`, which Caddy asks about each request (`forward_auth`, in the
+`google_gate` snippet in `Caddyfile`). The files are in `deploy/gate/`. Each site
+keeps its own cookie for 7 days, so a person signs in once per site. The cookie
+is not set on the parent domain, because the parent domain is production.
+
+Set it up once:
+
+1. In Google Cloud, in the project that holds the accounts project's Google
+   sign-in, create an OAuth client of type *Web application*. Add these two
+   authorized redirect URIs:
+   `https://staging.ragtime.lawfaremedia.org/oauth2/callback` and
+   `https://playground.ragtime.lawfaremedia.org/oauth2/callback`.
+2. On the box, as root, from a checkout of this repository:
+   `bash deploy/gate/install.sh`. It installs the pinned binary, after it
+   checks the checksum. It also installs the config, the systemd unit and an
+   empty `emails.txt`.
+3. Write `/etc/oauth2-proxy/oauth2-proxy.env` (mode 600, owner root) with three
+   lines: `OAUTH2_PROXY_CLIENT_ID=`, `OAUTH2_PROXY_CLIENT_SECRET=` and
+   `OAUTH2_PROXY_COOKIE_SECRET=`. The cookie secret is 32 random bytes:
+   `openssl rand -base64 32 | tr -- '+/' '-_'`. Then run
+   `systemctl enable --now oauth2-proxy`. The command
+   `curl -s 127.0.0.1:4180/ping` must answer `OK`.
+4. Install the Caddy files and reload, as in step 4 above.
+
+Check it from anywhere:
+`curl -sI https://staging.ragtime.lawfaremedia.org/ | grep -i location` must
+point at `/oauth2/sign_in`. Afterwards, `STAGING_USER` and
+`STAGING_PASSWORD_HASH` can be removed from `/etc/default/caddy`.
+
+To upgrade oauth2-proxy, change `VERSION` and both checksums in `install.sh`,
+then run it again. If the gate is down, staging answers 502. If you need to
+take staging off the gate in an emergency, put a `basic_auth` block back in
+place of `import google_gate` and reload.
 
 ### Using it
 

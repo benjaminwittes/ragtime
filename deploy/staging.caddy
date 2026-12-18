@@ -2,24 +2,22 @@
 # the staging Worker, on the same box. Installed as /etc/caddy/staging.caddy;
 # the production Caddyfile imports it. See deploy/README.md, "Staging".
 #
-# Four variables, in /etc/default/caddy beside SITE_HOST and API_ORIGIN:
+# Two variables, in /etc/default/caddy beside SITE_HOST and API_ORIGIN:
 #   STAGING_HOST           the staging hostname
 #   STAGING_API_ORIGIN     the staging Worker's origin, for connect-src
-#   STAGING_USER           the basic-auth user name
-#   STAGING_PASSWORD_HASH  its bcrypt hash, from `caddy hash-password`
 #
-# Basic auth is there because staging carries looks and features before anyone
-# has approved them. It is a gate against wandering in, not access control: the
-# app's own sign-in still decides what a signed-in person can do, and staging's
-# sign-in is the production accounts project.
+# The Google sign-in gate is there because staging carries looks and features
+# before anyone has approved them. Anyone with a @lawfaremedia.org Google
+# account gets in, and so does anyone on the box's list (deploy/gate/). The gate
+# says who may look; it is not the app's access control. The app's own sign-in
+# still decides what a signed-in person can do, and staging's sign-in is the
+# production accounts project.
 
 {$STAGING_HOST} {
 	# Never index staging, whatever the page's own meta tag says.
 	header X-Robots-Tag "noindex, nofollow"
 
-	basic_auth {
-		{$STAGING_USER} {$STAGING_PASSWORD_HASH}
-	}
+	import google_gate
 
 	import ragtime_site /srv/ragtime-staging/current {$STAGING_API_ORIGIN}
 }
