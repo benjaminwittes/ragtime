@@ -112,6 +112,36 @@
 	}
 }
 
+# The Google sign-in gate for the sites that are not public yet: staging and
+# the playground. Caddy asks oauth2-proxy (deploy/gate/, on 127.0.0.1:4180)
+# about each request; a 401 sends the browser to Google, and the proxy's own
+# pages under /oauth2/ stay open so the sign-in can happen. /csp-report stays
+# open because browsers send reports without cookies. Production does not
+# import this. See deploy/README.md, "The Google sign-in gate".
+#
+# One limit: the address to come back to after sign-in is passed unescaped, so
+# a deep link with more than one query parameter comes back with only the
+# first. It costs only the first visit; after that the cookie is set.
+(google_gate) {
+	handle /oauth2/* {
+		reverse_proxy 127.0.0.1:4180 {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Uri {uri}
+		}
+	}
+
+	@gated not path /oauth2/* /csp-report
+	forward_auth @gated 127.0.0.1:4180 {
+		uri /oauth2/auth
+		header_up X-Real-IP {remote_host}
+
+		@signed_out status 401
+		handle_response @signed_out {
+			redir * /oauth2/sign_in?rd={scheme}://{hostport}{uri} 302
+		}
+	}
+}
+
 {$SITE_HOST} {
 	import ragtime_site /srv/ragtime-app/current {$API_ORIGIN}
 }
