@@ -72,6 +72,13 @@ export type HubKeywordCorpusBlock = {
   results: HubKeywordResultItem[]
   /** Set when this corpus's query failed — other corpora still rendered. */
   error?: string
+  /** Beside `error`: this corpus was still searching when the time limit for
+   *  the whole search ran out. */
+  timed_out?: boolean
+  /** Beside `error`: the limit ran out before this corpus had a turn. */
+  not_searched_for_time?: boolean
+  /** Beside `error`: this corpus's live source is down. */
+  source_unavailable?: boolean
   /** Present only when the request asked for it (`runHubKeyword`'s
    *  `fallback`) and Search found nothing in any corpus it asked: hybrid
    *  search's results for the same words, beside this corpus's empty keyword

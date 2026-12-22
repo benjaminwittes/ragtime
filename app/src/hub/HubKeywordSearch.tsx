@@ -34,6 +34,7 @@ import {
   hubWantsFallback,
   withHubFallbackFrom,
 } from '@/lib/box-fallback'
+import { hubMissedCorpora, hubRetryGroups, withHubRetry } from '@/lib/hub-retry'
 
 gsap.registerPlugin(useGSAP)
 
@@ -122,6 +123,8 @@ export function HubKeywordSearch({
   // The closest matches arrive after the keyword results (lib/box-fallback.ts,
   // withHubFallbackFrom). `searchSeq` drops a late answer to an older search.
   const [fallbackLoading, setFallbackLoading] = useState(false)
+  // Corpora that missed the time limit and are being asked again (lib/hub-retry.ts).
+  const [retrying, setRetrying] = useState<HubCorpusSlug[]>([])
   const searchSeq = useRef(0)
   const field = useRef<HTMLInputElement>(null)
   // Typing stops the clock, and clearing the box starts it again on the sample it
@@ -146,13 +149,15 @@ export function HubKeywordSearch({
     const seq = ++searchSeq.current
     setLoading(true)
     setFallbackLoading(false)
+    setRetrying([])
     setError(null)
     try {
       const r = await runHubKeyword(q, HUB_KEYWORD_CORPORA as HubCorpusSlug[])
       if (seq !== searchSeq.current) return
       setResponse(r)
       setSubmittedQuery(q)
-      if (hubWantsFallback(r)) void addFallback(seq, q, r)
+      if (hubWantsFallback(r)) void addFallback(seq, q)
+      for (const group of hubRetryGroups(hubMissedCorpora(r))) void retryMissed(seq, q, group)
       void postUsageLog(
         {
           interaction_id: newInteractionId(),
@@ -177,15 +182,29 @@ export function HubKeywordSearch({
 
   // The second ask: the same words with the fallback, laid onto the first
   // answer's empty corpora. A failure leaves the keyword answer as it is.
-  async function addFallback(seq: number, q: string, first: HubKeywordResponse) {
+  async function addFallback(seq: number, q: string) {
     setFallbackLoading(true)
     try {
       const second = await runHubKeyword(q, HUB_KEYWORD_CORPORA as HubCorpusSlug[], HUB_SEARCH)
-      if (seq === searchSeq.current) setResponse(withHubFallbackFrom(first, second))
+      if (seq === searchSeq.current) setResponse((now) => now && withHubFallbackFrom(now, second))
     } catch {
       // Best-effort: the keyword answer already stands.
     } finally {
       if (seq === searchSeq.current) setFallbackLoading(false)
+    }
+  }
+
+  // Corpora that missed the search's time limit, asked again without the others.
+  // A failure leaves the message the first answer gave.
+  async function retryMissed(seq: number, q: string, group: HubCorpusSlug[]) {
+    setRetrying((now) => [...now, ...group])
+    try {
+      const again = await runHubKeyword(q, group, HUB_SEARCH)
+      if (seq === searchSeq.current) setResponse((now) => now && withHubRetry(now, again, group))
+    } catch {
+      // Best-effort: the first answer's message already stands.
+    } finally {
+      if (seq === searchSeq.current) setRetrying((now) => now.filter((c) => !group.includes(c)))
     }
   }
 
@@ -466,6 +485,7 @@ export function HubKeywordSearch({
           query={submittedQuery}
           loading={loading}
           fallbackLoading={fallbackLoading}
+          retrying={retrying}
           onNavigate={onNavigate}
         />
       )}
@@ -690,6 +710,7 @@ function HubKeywordResults({
   query,
   loading,
   fallbackLoading = false,
+  retrying = [],
   onNavigate,
 }: {
   response: HubKeywordResponse
@@ -697,6 +718,8 @@ function HubKeywordResults({
   loading: boolean
   /** The closest matches for the empty corpora are on their way. */
   fallbackLoading?: boolean
+  /** Corpora that missed the time limit and are being asked again. */
+  retrying?: HubCorpusSlug[]
   onNavigate: (path: string) => void
 }) {
   const corpora = Object.keys(response.per_corpus) as CorpusSlug[]
@@ -765,6 +788,7 @@ function HubKeywordResults({
               onNavigate={onNavigate}
               noticeInSection={!noticeOnTop}
               fallbackLoading={fallbackLoading && corpus !== 'litigation'}
+              retrying={retrying.includes(corpus)}
             />
           )
         })}
@@ -780,6 +804,7 @@ function CorpusResultCard({
   onNavigate,
   noticeInSection = true,
   fallbackLoading = false,
+  retrying = false,
 }: {
   corpus: CorpusSlug
   block: NonNullable<HubKeywordResponse['per_corpus'][CorpusSlug]>
@@ -790,6 +815,8 @@ function CorpusResultCard({
   noticeInSection?: boolean
   /** Say, in an empty section, that its closest matches are on their way. */
   fallbackLoading?: boolean
+  /** This corpus missed the time limit and is being asked again. */
+  retrying?: boolean
 }) {
   // Carry the keyword into the spoke so it lands on the responsive set.
   const href = `/corpus/${corpus}?q=${encodeURIComponent(query)}`
@@ -815,7 +842,7 @@ function CorpusResultCard({
         <h3 className="min-w-0 font-serif text-base font-semibold">
           {longLabel(corpus)}
           <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">
-            {fallbackRows.length > 0 ? 'closest matches' : `${block.count.toLocaleString()} total`}
+            {retrying ? 'searching…' : fallbackRows.length > 0 ? 'closest matches' : `${block.count.toLocaleString()} total`}
           </span>
         </h3>
         <span className="flex shrink-0 items-baseline gap-3">
@@ -852,7 +879,12 @@ function CorpusResultCard({
           on a fan of ten, most of them empty on a narrow query, ten such sections were
           ten tall blank blocks between the rules. The error keeps its destructive box:
           it is the exception on this surface, not the cadence. */}
-      {block.error && (
+      {retrying && (
+        <p data-testid="hub-retrying" className="mt-2 text-xs text-muted-foreground">
+          This is taking longer than the rest. Still searching…
+        </p>
+      )}
+      {block.error && !retrying && (
         <p className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
           Search failed: {block.error}
         </p>
