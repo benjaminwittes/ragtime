@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { HubKeywordResponse } from '@lawfare/ragtime-client'
-import { hubMissedCorpora, hubRetryGroups, withHubRetry } from './hub-retry'
+import {
+  hubMissedCorpora,
+  hubRetryGroups,
+  hubWithoutLitigation,
+  withHubRetry,
+  withLitigationPending,
+} from './hub-retry'
 
 const found = { count: 3, results: [{ id: '1', title: 'A', context: null, date: null }] }
 const late = { count: 0, results: [], error: 'did not finish', timed_out: true }
@@ -39,5 +45,18 @@ describe('a corpus that missed Search’s time limit is asked again', () => {
     expect(out.per_corpus.olc).toBe(found)
     expect(out.per_corpus.fbi).toBe(queued)
     expect(first.per_corpus.litigation).toBe(late)
+  })
+})
+
+describe('litigation is asked for separately', () => {
+  it('is left out of the shared request', () => {
+    expect(hubWithoutLitigation(['usc', 'litigation', 'olc'])).toEqual(['usc', 'olc'])
+  })
+
+  it('keeps its place among the sections while it is out', () => {
+    const out = withLitigationPending({ query: 'q', per_corpus: { olc: found, usc: late } }, ['usc', 'litigation', 'olc'])
+    expect(Object.keys(out.per_corpus)).toEqual(['usc', 'litigation', 'olc'])
+    expect(out.per_corpus.litigation).toEqual({ count: 0, results: [] })
+    expect(out.per_corpus.usc).toBe(late)
   })
 })

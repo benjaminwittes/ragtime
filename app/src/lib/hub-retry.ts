@@ -27,6 +27,27 @@ export function hubRetryGroups(missed: readonly HubCorpusSlug[]): HubCorpusSlug[
   )
 }
 
+/** The corpora Search asks together. Litigation is read live from CourtListener
+ *  and can take most of a minute, so it has a request of its own and the rest
+ *  show as soon as they answer. */
+export function hubWithoutLitigation(corpora: readonly HubCorpusSlug[]): HubCorpusSlug[] {
+  return corpora.filter((c) => c !== 'litigation')
+}
+
+/** The rest's reply with an empty group holding litigation's place, in the
+ *  order Search asks, until its own reply arrives. */
+export function withLitigationPending(
+  rest: HubKeywordResponse,
+  order: readonly HubCorpusSlug[],
+): HubKeywordResponse {
+  const per_corpus: HubKeywordResponse['per_corpus'] = {}
+  for (const slug of order) {
+    const block = slug === 'litigation' ? { count: 0, results: [] } : rest.per_corpus[slug]
+    if (block) per_corpus[slug] = block
+  }
+  return { ...rest, per_corpus }
+}
+
 /** The reply on screen with the asked-again corpora's new answers in place. */
 export function withHubRetry(
   current: HubKeywordResponse,

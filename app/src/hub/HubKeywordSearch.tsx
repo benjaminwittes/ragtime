@@ -34,7 +34,13 @@ import {
   hubWantsFallback,
   withHubFallbackFrom,
 } from '@/lib/box-fallback'
-import { hubMissedCorpora, hubRetryGroups, withHubRetry } from '@/lib/hub-retry'
+import {
+  hubMissedCorpora,
+  hubRetryGroups,
+  hubWithoutLitigation,
+  withHubRetry,
+  withLitigationPending,
+} from '@/lib/hub-retry'
 
 gsap.registerPlugin(useGSAP)
 
@@ -82,6 +88,8 @@ gsap.registerPlugin(useGSAP)
  * nobody chose it.
  */
 const HUB_KEYWORD_CORPORA: CorpusSlug[] = hubKeywordSpokes.map((s) => s.slug)
+/** What the first request asks for; litigation has its own (lib/hub-retry.ts). */
+const HUB_SHARED_CORPORA = hubWithoutLitigation(HUB_KEYWORD_CORPORA)
 
 /** The fan against the hub's whole, so a count never reads as a miscount (`fan.ts`). */
 const FAN = hubFan()
@@ -123,7 +131,8 @@ export function HubKeywordSearch({
   // The closest matches arrive after the keyword results (lib/box-fallback.ts,
   // withHubFallbackFrom). `searchSeq` drops a late answer to an older search.
   const [fallbackLoading, setFallbackLoading] = useState(false)
-  // Corpora that missed the time limit and are being asked again (lib/hub-retry.ts).
+  // Corpora still out: litigation, asked for by itself, and any that missed the
+  // time limit and are being asked again (lib/hub-retry.ts).
   const [retrying, setRetrying] = useState<HubCorpusSlug[]>([])
   const searchSeq = useRef(0)
   const field = useRef<HTMLInputElement>(null)
@@ -152,9 +161,14 @@ export function HubKeywordSearch({
     setRetrying([])
     setError(null)
     try {
-      const r = await runHubKeyword(q, HUB_KEYWORD_CORPORA as HubCorpusSlug[])
+      const litigation = runHubKeyword(q, ['litigation'])
+      // Read below, once there is a page to put it on; until then a failure is not lost.
+      litigation.catch(() => {})
+      const r = await runHubKeyword(q, HUB_SHARED_CORPORA)
       if (seq !== searchSeq.current) return
-      setResponse(r)
+      setResponse(withLitigationPending(r, HUB_KEYWORD_CORPORA))
+      setRetrying(['litigation'])
+      void addLitigation(seq, q, litigation)
       setSubmittedQuery(q)
       if (hubWantsFallback(r)) void addFallback(seq, q)
       for (const group of hubRetryGroups(hubMissedCorpora(r))) void retryMissed(seq, q, group)
@@ -185,7 +199,7 @@ export function HubKeywordSearch({
   async function addFallback(seq: number, q: string) {
     setFallbackLoading(true)
     try {
-      const second = await runHubKeyword(q, HUB_KEYWORD_CORPORA as HubCorpusSlug[], HUB_SEARCH)
+      const second = await runHubKeyword(q, HUB_SHARED_CORPORA, HUB_SEARCH)
       if (seq === searchSeq.current) setResponse((now) => now && withHubFallbackFrom(now, second))
     } catch {
       // Best-effort: the keyword answer already stands.
@@ -194,10 +208,26 @@ export function HubKeywordSearch({
     }
   }
 
+  // Litigation's own reply, laid into the section holding its place. If it missed
+  // the time limit it is asked once more; the late answer is often ready by then.
+  async function addLitigation(seq: number, q: string, reply: Promise<HubKeywordResponse>) {
+    let answer: HubKeywordResponse
+    try {
+      answer = await reply
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err)
+      answer = { query: q, per_corpus: { litigation: { count: 0, results: [], error } } }
+    }
+    if (seq !== searchSeq.current) return
+    setResponse((now) => now && withHubRetry(now, answer, ['litigation']))
+    if (hubMissedCorpora(answer).length > 0) await retryMissed(seq, q, ['litigation'])
+    else setRetrying((now) => now.filter((c) => c !== 'litigation'))
+  }
+
   // Corpora that missed the search's time limit, asked again without the others.
   // A failure leaves the message the first answer gave.
   async function retryMissed(seq: number, q: string, group: HubCorpusSlug[]) {
-    setRetrying((now) => [...now, ...group])
+    setRetrying((now) => [...now.filter((c) => !group.includes(c)), ...group])
     try {
       const again = await runHubKeyword(q, group, HUB_SEARCH)
       if (seq === searchSeq.current) setResponse((now) => now && withHubRetry(now, again, group))
@@ -745,8 +775,10 @@ function HubKeywordResults({
         <div className="flex items-baseline justify-between gap-4">
           <h2 className="font-serif text-lg font-semibold">
             {totalCount > 0
-              ? `${totalCount.toLocaleString()} responsive document${totalCount === 1 ? '' : 's'}`
-              : 'No matches'}
+              ? `${totalCount.toLocaleString()} responsive document${totalCount === 1 ? '' : 's'}${retrying.length > 0 ? ' so far' : ''}`
+              : retrying.length > 0
+                ? 'Still searching…'
+                : 'No matches'}
           </h2>
           <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             {corporaWithHits.length > 0
