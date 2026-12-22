@@ -95,15 +95,17 @@ jobs:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
           DEPLOY_USER: ${{ vars.DEPLOY_USER }}
 
-      # Staging sits behind basic auth, and CI holds no staging password. So the
-      # check is that the gate is up: a request without credentials is a 401,
-      # and it says noindex. The release itself was confirmed over SSH above.
+      # Staging sits behind Google sign-in (oauth2-proxy) and CI cannot sign in.
+      # So the check is that the gate is up: a visitor with no session is sent
+      # to /oauth2/sign_in, and the answer says noindex. The release itself was confirmed over SSH above.
       - name: Verify the gate
         run: |
           set -euo pipefail
-          code=$(curl -sS -o /dev/null -w '%{http_code}' "https://${STAGING_HOST}/")
+          head=$(curl -sSI "https://${STAGING_HOST}/")
+          code=$(printf '%s' "$head" | head -n1 | awk '{print $2}')
           echo "unauthenticated / -> $code"
-          test "$code" = 401
-          curl -sSI "https://${STAGING_HOST}/" | grep -i '^x-robots-tag: noindex'
+          test "$code" = 302
+          printf '%s' "$head" | grep -i '^location: /oauth2/sign_in'
+          printf '%s' "$head" | grep -i '^x-robots-tag: noindex'
         env:
           STAGING_HOST: ${{ vars.STAGING_HOST }}
