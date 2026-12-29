@@ -47,6 +47,7 @@ export function ResultWindow<T>({
   count,
   noun,
   countIsFloor,
+  countLine,
   searchedAs,
   note,
   save,
@@ -61,6 +62,9 @@ export function ResultWindow<T>({
    *  10.5M rows). Rendered as "10,000+" — a floor printed bare reads like a
    *  total. */
   countIsFloor?: boolean
+  /** Said in place of "N sections" when one number would mislead (the U.S.
+   *  Code: matches in the notes are counted apart). `count` stays the total. */
+  countLine?: string | null
   /** The "Searched as" line (`searchBoxLine`), or null when it has nothing
    *  to say. Litigation passes nothing: its box reports no reading. */
   searchedAs?: string | null
@@ -101,8 +105,12 @@ export function ResultWindow<T>({
       <div className="mb-3">
         <div className="flex items-baseline justify-between gap-3">
           <p className="font-mono text-xs text-muted-foreground" aria-live="polite">
-            {total.toLocaleString()}
-            {countIsFloor && '+'} {noun}
+            {countLine ?? (
+              <>
+                {total.toLocaleString()}
+                {countIsFloor && '+'} {noun}
+              </>
+            )}
             {countIsFloor && <> · more match than the catalogue will count</>}
             {fetched < total && <> · first {fetched.toLocaleString()} fetched</>}
             {shown < fetched && <> · showing {shown.toLocaleString()}</>}

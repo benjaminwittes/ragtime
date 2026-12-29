@@ -25,7 +25,9 @@ import { TICKS, type SampleSet } from './samples'
 import { searchedAsLine } from '@/lib/searched-as'
 import { useTick } from './tune'
 import { fanCount, hubFan } from './fan'
+import { MatchedOutsideText } from '@/components/MatchedOutsideText'
 import { SaveToRecordbench } from '@/components/SaveToRecordbench'
+import { NOTES_NOT_SEARCHED, outsideText } from '@/lib/match-places'
 import {
   FALLBACK_NOTICE,
   HUB_SEARCH,
@@ -685,7 +687,7 @@ function sentenceCase(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
-function HubKeywordResults({
+export function HubKeywordResults({
   response,
   query,
   loading,
@@ -700,13 +702,14 @@ function HubKeywordResults({
   onNavigate: (path: string) => void
 }) {
   const corpora = Object.keys(response.per_corpus) as CorpusSlug[]
-  const totalCount = corpora.reduce(
-    (sum, c) => sum + (response.per_corpus[c]?.count ?? 0),
-    0,
-  )
-  const corporaWithHits = corpora.filter(
-    (c) => (response.per_corpus[c]?.count ?? 0) > 0,
-  )
+  // The totals count matches in the documents' own text. The U.S. Code's
+  // matches in notes and source credits are said apart, after them.
+  const textCount = (c: CorpusSlug) =>
+    response.per_corpus[c]?.match_counts?.text ?? response.per_corpus[c]?.count ?? 0
+  const totalCount = corpora.reduce((sum, c) => sum + textCount(c), 0)
+  const corporaWithHits = corpora.filter((c) => textCount(c) > 0)
+  const uscPlaces = response.per_corpus.usc?.match_counts
+  const outside = outsideText(uscPlaces && { ...uscPlaces, text: totalCount }, 'U.S. Code')
   const searchedAs = searchedAsLine(query, response.interpreted)
   // Each corpus that found nothing, and searches by meaning, comes back with
   // hybrid search's closest matches. When no corpus held every word, the
@@ -714,7 +717,7 @@ function HubKeywordResults({
   // otherwise each such section carries the notice itself, beside sections of
   // keyword matches.
   const fallbackCorpora = hubFallbackCorpora<CorpusSlug>(response)
-  const noticeOnTop = totalCount === 0 && fallbackCorpora.length > 0
+  const noticeOnTop = totalCount === 0 && !outside && fallbackCorpora.length > 0
 
   return (
     <section className="mt-6 space-y-4" aria-busy={loading}>
@@ -723,12 +726,15 @@ function HubKeywordResults({
           <h2 className="font-serif text-lg font-semibold">
             {totalCount > 0
               ? `${totalCount.toLocaleString()} responsive document${totalCount === 1 ? '' : 's'}`
-              : 'No matches'}
+              : outside
+                ? 'No matches in the text'
+                : 'No matches'}
+            {outside && `${totalCount > 0 ? ', and' : ', but'} ${outside}`}
           </h2>
           <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             {corporaWithHits.length > 0
               ? corporaWithHits
-                  .map((c) => `${response.per_corpus[c]?.count.toLocaleString()} ${shortLabel(c)}`)
+                  .map((c) => `${textCount(c).toLocaleString()} ${shortLabel(c)}`)
                   .join(' · ')
               : `searched ${fanCount({ ...FAN, searched: corpora.length })}`}
           </p>
@@ -794,6 +800,8 @@ function CorpusResultCard({
   // Carry the keyword into the spoke so it lands on the responsive set.
   const href = `/corpus/${corpus}?q=${encodeURIComponent(query)}`
   const more = Math.max(0, block.count - block.results.length)
+  const outside = outsideText(block.match_counts)
+  const textCount = block.match_counts?.text ?? block.count
   // Hybrid search's closest matches, when no corpus held every word. They
   // take the empty list's place and are labelled as what they are; the
   // corpus's workspace, opened with the same words, shows the same fallback.
@@ -814,9 +822,11 @@ function CorpusResultCard({
       <header className="flex items-baseline justify-between gap-3">
         <h3 className="min-w-0 font-serif text-base font-semibold">
           {longLabel(corpus)}
-          <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">
-            {fallbackRows.length > 0 ? 'closest matches' : `${block.count.toLocaleString()} total`}
-          </span>
+          {!outside && (
+            <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">
+              {fallbackRows.length > 0 ? 'closest matches' : `${block.count.toLocaleString()} total`}
+            </span>
+          )}
         </h3>
         <span className="flex shrink-0 items-baseline gap-3">
         <SaveToRecordbench
@@ -857,6 +867,16 @@ function CorpusResultCard({
           Search failed: {block.error}
         </p>
       )}
+      {/* Longer than "54 total", so it takes a line of its own: beside the name it
+          wrapped to a word a line at phone width. */}
+      {outside && (
+        <p className="mt-1 font-mono text-xs text-muted-foreground">
+          {textCount > 0 ? `${textCount.toLocaleString()} in the text, and` : 'None in the text, but'} {outside}
+        </p>
+      )}
+      {block.notes_not_searched && (
+        <p className="mt-2 text-xs text-muted-foreground">{NOTES_NOT_SEARCHED}</p>
+      )}
       {fallbackLoading && !block.error && block.count === 0 && fallbackRows.length === 0 && (
         <p data-testid="hub-fallback-loading" className="mt-2 text-xs text-muted-foreground">
           No document here holds every word. Looking for hybrid search’s closest matches…
@@ -879,6 +899,9 @@ function CorpusResultCard({
                 <p className="font-mono text-[11px] text-muted-foreground">
                   {[r.context, r.date].filter(Boolean).join(' · ') || ''}
                 </p>
+                {'matched_in' in r && (
+                  <MatchedOutsideText matchedIn={r.matched_in} excerpt={r.excerpt} />
+                )}
               </div>
               {/* The per-row save is a bookmark that shows on hover or focus: the
                   header's "Save these" already says what it is, and a labelled
