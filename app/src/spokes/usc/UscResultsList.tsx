@@ -1,10 +1,12 @@
 import { buildUscSourceUrl } from '@/lib/external-source-urls'
-import type { UscSectionDisplayRow } from '@lawfare/ragtime-client'
+import type { MatchCounts, UscSectionDisplayRow } from '@lawfare/ragtime-client'
 
 import { ResultWindow } from '../components/ResultWindow'
 import { SearchedAs } from '../components/SearchedAs'
 import { FallbackResults } from '../components/FallbackResults'
 import { showsFallback, type BoxFallbackView } from '@/lib/box-fallback'
+import { MatchedOutsideText } from '@/components/MatchedOutsideText'
+import { NOTES_NOT_SEARCHED, placeLabel, sectionCountLine } from '@/lib/match-places'
 
 /**
  * USC manual-filter results table.
@@ -19,6 +21,8 @@ import { showsFallback, type BoxFallbackView } from '@/lib/box-fallback'
 export function UscResultsList({
   rows,
   count,
+  matchCounts,
+  notesNotSearched,
   loading,
   error,
   hasRun,
@@ -30,6 +34,11 @@ export function UscResultsList({
 }: {
   rows: readonly UscSectionDisplayRow[] | undefined
   count: number | undefined
+  /** How many matched in the text, the notes and the source credit. Absent
+   *  when the worker searched the text alone. */
+  matchCounts?: MatchCounts
+  /** The notes should have been searched and could not be. */
+  notesNotSearched?: boolean
   loading: boolean
   error: string | undefined
   hasRun: boolean
@@ -72,13 +81,21 @@ export function UscResultsList({
   }
 
   if (!rows || rows.length === 0) {
-    if (showsFallback(fallback)) return <FallbackResults fallback={fallback} searchedAs={searchedAs} />
+    if (showsFallback(fallback)) {
+      return (
+        <>
+          {notesNotSearched && <NotesNotSearched className="px-6 pt-4" />}
+          <FallbackResults fallback={fallback} searchedAs={searchedAs} />
+        </>
+      )
+    }
     return (
       <div className="px-6 py-8 space-y-4">
         {executedSql && <ExecutedSqlDisclosure sql={executedSql} />}
         <p className="text-center text-sm text-muted-foreground">
           No sections matched. Try broadening the filter.
         </p>
+        {notesNotSearched && <NotesNotSearched className="text-center" />}
         <SearchedAs line={searchedAs} centered />
       </div>
     )
@@ -88,13 +105,18 @@ export function UscResultsList({
     <div className="px-6 py-4">
       {executedSql && <ExecutedSqlDisclosure sql={executedSql} />}
       <ResultWindow searchedAs={searchedAs}
-        save={{ item: (r) => ({ corpus: 'usc', id: r.id, title: [r.citation, r.heading].filter(Boolean).join(' ') }), name: searchedFor }} rows={rows} count={count} noun="sections">
+        save={{ item: (r) => ({ corpus: 'usc', id: r.id, title: [r.citation, r.heading].filter(Boolean).join(' ') }), name: searchedFor }} rows={rows} count={count} noun="sections"
+        countLine={sectionCountLine(matchCounts)} note={notesNotSearched ? NOTES_NOT_SEARCHED : null}>
         {(visible) => (
           <UscSectionRowsTable rows={visible} onOpenSection={onOpenSection} />
         )}
       </ResultWindow>
     </div>
   )
+}
+
+function NotesNotSearched({ className }: { className: string }) {
+  return <p className={'text-sm text-muted-foreground ' + className}>{NOTES_NOT_SEARCHED}</p>
 }
 
 /**
@@ -138,7 +160,8 @@ export function UscSectionRowsTable({
                   onOpenSection(r)
                 }
               }}
-              aria-label={`Open ${r.citation ?? 'section ' + r.id} in detail panel`}
+              aria-label={rowLabel(r)}
+              aria-describedby={placeId(r)}
               className="cursor-pointer border-t border-lawfare-line hover:bg-muted/40 focus:bg-muted/60 focus:outline-none"
             >
               <Td>
@@ -151,6 +174,7 @@ export function UscSectionRowsTable({
               </Td>
               <Td className="text-xs text-foreground">
                 {r.heading ?? '—'}
+                <MatchedOutsideText id={placeId(r)} matchedIn={r.matched_in} excerpt={r.excerpt} />
               </Td>
               <Td className="text-xs">
                 {r.title_num != null && (
@@ -182,6 +206,20 @@ export function UscSectionRowsTable({
       </table>
     </div>
   )
+}
+
+/**
+ * A row's name is all a screen reader says of it, so the name says when the
+ * search matched outside the text, and `placeId` attaches the passage.
+ */
+function rowLabel(r: UscSectionDisplayRow): string {
+  const open = `Open ${r.citation ?? 'section ' + r.id} in detail panel`
+  const place = placeLabel(r.matched_in)
+  return place ? `${open}. Found ${place.toLowerCase()}, not in the text` : open
+}
+
+function placeId(r: UscSectionDisplayRow): string | undefined {
+  return placeLabel(r.matched_in) ? `usc-place-${r.id}` : undefined
 }
 
 /**

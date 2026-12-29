@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { searchBoxLine } from '@/lib/searched-as'
 import { BOX_SEARCH } from '@/lib/box-fallback'
 import {
+  type MatchCounts,
   type UscAmaPlan,
   type UscAmaScope,
   type UscAmaSynthesis,
@@ -36,9 +37,10 @@ import { bareCited } from '../components/report-save'
 import { ModeRow } from '../components/ModeRow'
 import { UsageLogAnnotation } from '../components/UsageLogAnnotation'
 import { newInteractionId, postUsageLog } from '@/lib/usage-log'
+import { textMatchIds } from '@/lib/match-places'
 import { downloadCsv } from '@/lib/export-csv'
 import { downloadNarrativePdf } from '@/lib/export-pdf'
-import { USC_COLUMNS } from '@/lib/export-columns'
+import { uscColumns } from '@/lib/export-columns'
 import { UscAmaResult } from './UscAmaResult'
 import { UscFilterForm } from './UscFilterForm'
 import { UscResultsList } from './UscResultsList'
@@ -105,6 +107,11 @@ export function UscSpokeShell({ spoke }: { spoke: CorpusSpoke }) {
   // Filter state.
   const [rows, setRows] = useState<UscSectionDisplayRow[] | undefined>(undefined)
   const [count, setCount] = useState<number | undefined>(undefined)
+  const [matchCounts, setMatchCounts] = useState<MatchCounts | undefined>(undefined)
+  const [notesNotSearched, setNotesNotSearched] = useState(false)
+  // The scope of an AI question, and nothing the reader sees listed: only the
+  // sections whose own text matched, so an answer never takes a note for the
+  // statute. The list is `rows` and `count`, which cover the notes too.
   const [filterIds, setFilterIds] = useState<number[]>([])
   const [executedSql, setExecutedSql] = useState<string | undefined>(undefined)
   const [queryLoading, setQueryLoading] = useState(false)
@@ -208,7 +215,9 @@ export function UscSpokeShell({ spoke }: { spoke: CorpusSpoke }) {
       setSearchedFor(fields.search?.trim() || null)
       setRows(r.display_rows)
       setCount(r.count)
-      setFilterIds(r.ids)
+      setMatchCounts(r.match_counts)
+      setNotesNotSearched(r.notes_not_searched === true)
+      setFilterIds(textMatchIds(r))
       setExecutedSql(r.executed_sql)
       void postUsageLog(
         {
@@ -225,6 +234,8 @@ export function UscSpokeShell({ spoke }: { spoke: CorpusSpoke }) {
       setQueryError(e instanceof Error ? e.message : String(e))
       setRows([])
       setCount(0)
+      setMatchCounts(undefined)
+      setNotesNotSearched(false)
       setFilterIds([])
       setExecutedSql(undefined)
     } finally {
@@ -337,7 +348,7 @@ export function UscSpokeShell({ spoke }: { spoke: CorpusSpoke }) {
         { key: 'count', value: count },
         { key: 'executed_sql', value: executedSql },
       ],
-      columns: USC_COLUMNS,
+      columns: uscColumns(rows),
       rows,
     })
   }
@@ -397,6 +408,8 @@ export function UscSpokeShell({ spoke }: { spoke: CorpusSpoke }) {
             searchedFor={searchedFor}
             rows={rows}
             count={count}
+            matchCounts={matchCounts}
+            notesNotSearched={notesNotSearched}
             loading={queryLoading}
             error={queryError}
             hasRun={hasRun}

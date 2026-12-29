@@ -59,6 +59,13 @@ export const USC_COLUMNS: CsvColumn<UscSectionDisplayRow>[] = [
   { header: 'id', value: (r) => r.id },
 ]
 
+/** USC_COLUMNS, and where each row matched when the search said: a row found
+ *  only in a note must not pass for the statute in the export either. */
+export function uscColumns(rows: readonly UscSectionDisplayRow[]): CsvColumn<UscSectionDisplayRow>[] {
+  if (!rows.some((r) => r.matched_in)) return USC_COLUMNS
+  return [...USC_COLUMNS, { header: 'matched_in', value: (r) => r.matched_in }]
+}
+
 export const CFR_COLUMNS: CsvColumn<CfrSectionDisplayRow>[] = [
   { header: 'citation', value: (r) => r.citation },
   { header: 'heading', value: (r) => r.heading },

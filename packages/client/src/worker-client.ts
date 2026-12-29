@@ -50,7 +50,35 @@ import { workerFetch, workerUrl } from './config.ts'
  */
 export type HubCorpusSlug = CorpusSlug | 'clemency'
 
-export type HubKeywordResultItem = {
+/** Where a U.S. Code search matched. A note or a source credit is printed with
+ *  a section and is not the words of the statute. */
+export type MatchedIn = 'text' | 'notes' | 'source_credit'
+
+/** How many sections matched in each place, each section counted once: `notes`
+ *  and `source_credit` are the ones that matched there and not in the text. */
+export type MatchCounts = Record<MatchedIn, number>
+
+/** What a search row carries when the worker also read the notes. */
+export type NotesSearchRow = {
+  matched_in?: MatchedIn
+  /** The passage that matched outside the text. The worker cuts one for the
+   *  first rows of each kind only. */
+  excerpt?: string
+}
+
+/** What a U.S. Code search reply carries when the worker's notes index is on.
+ *  All absent when it is off. `count` and the rows then cover every place
+ *  searched, the text's matches first. */
+export type NotesSearchReply = {
+  match_counts?: MatchCounts
+  searched_in?: MatchedIn[]
+  /** The notes index is on and did not answer: the text alone was searched. */
+  notes_not_searched?: boolean
+  /** The same account as a sentence, for API callers. */
+  note?: string
+}
+
+export type HubKeywordResultItem = NotesSearchRow & {
   /** Corpus-native primary key, serialized as text so JS doesn't lose
    *  precision on bigint litigation cl_ids. The detail-sheet open path
    *  parses it back to a number. */
@@ -65,7 +93,7 @@ export type HubKeywordResultItem = {
   date: string | null
 }
 
-export type HubKeywordCorpusBlock = {
+export type HubKeywordCorpusBlock = NotesSearchReply & {
   /** Total matching items across the corpus. May exceed results.length. */
   count: number
   /** Top-K display rows (K = 5 server-side). */
@@ -766,7 +794,7 @@ export async function fetchUscFacets(): Promise<UscFacets> {
 
 /** Display row for the USC manual-filter results table. Mirrors the
  *  Worker's USC_DISPLAY_COLS. */
-export type UscSectionDisplayRow = {
+export type UscSectionDisplayRow = NotesSearchRow & {
   id: number
   title_num: number | null
   title_name: string | null
@@ -795,7 +823,7 @@ export type UscFilterFields = {
   status?: string
 }
 
-export type UscFilterResult = SearchBoxReply & {
+export type UscFilterResult = SearchBoxReply & NotesSearchReply & {
   ids: number[]
   display_rows: UscSectionDisplayRow[]
   count: number

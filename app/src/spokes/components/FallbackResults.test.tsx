@@ -147,7 +147,7 @@ describe('every corpus search box with search by meaning asks for the fallback',
 
   it.each(WIRED)('%s: its list shows the fallback in its empty branch', (_shell, _call, list) => {
     expect(src(list)).toMatch(
-      /if \(!rows \|\| rows\.length === 0\) \{\n\s*if \(showsFallback\(fallback\)\) return <FallbackResults fallback=\{fallback\} searchedAs=\{searchedAs\} \/>/,
+      /if \(!rows \|\| rows\.length === 0\) \{\n\s*if \(showsFallback\(fallback\)\)[^;]*?<FallbackResults fallback=\{fallback\} searchedAs=\{searchedAs\} \/>/,
     )
   })
 
